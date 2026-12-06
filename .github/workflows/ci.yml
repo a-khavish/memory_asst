@@ -40,11 +40,20 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Install system deps (WebKit2GTK for pywebview, Xvfb)
+      # tesseract is the OCR engine behind the OCR Text step. It is an
+      # optional external tool at runtime, but installing it here is
+      # deliberate rather than incidental: without it ~30 OCR tests
+      # skip silently, and one test asserting argument-validation order
+      # gets the "tesseract isn't installed" error instead of the
+      # validation error it is checking for. OCR is a headline feature,
+      # so CI should exercise it for real.
+      - name: Install system deps (WebKit2GTK for pywebview, Xvfb, tesseract)
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libgirepository1.0-dev gir1.2-webkit2-4.1 || \
-          sudo apt-get install -y xvfb libgirepository1.0-dev gir1.2-webkit2-4.0 || true
+          sudo apt-get install -y xvfb tesseract-ocr
+          sudo apt-get install -y libgirepository1.0-dev gir1.2-webkit2-4.1 || \
+          sudo apt-get install -y libgirepository1.0-dev gir1.2-webkit2-4.0 || true
+          tesseract --version
 
       - name: Install package
         run: |

@@ -147,7 +147,14 @@ screen_recording = ["sounddevice>=0.4.6"]
 # your distro. macOS and Windows need nothing extra beyond `pip install
 # .` (pywebview pulls in pyobjc-* / pythonnet automatically via its own
 # platform markers).
-dev = ["pytest>=7.0"]
+# setuptools is here because the test suite EXECUTES setup.py's
+# build-shim branch for real (see tests/test_packaging.py's own
+# test_setup_py_egg_info_really_runs_setuptools). `pip install .`
+# does not need it in the ambient environment -- pip builds in an
+# isolated environment it provisions itself -- but invoking
+# setup.py directly does, and since Python 3.12 setuptools is no
+# longer present by default in a fresh environment.
+dev = ["pytest>=7.0", "setuptools>=68"]
 
 [project.scripts]
 memory_asst = "memory_asst.cli:main"

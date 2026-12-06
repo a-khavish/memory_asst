@@ -21,10 +21,12 @@ These tests cover:
      and mid scroll-search.
 """
 
+import shutil
 import sys
 import threading
 import types
 
+import pytest
 from PIL import Image
 
 from memory_asst import overlay as overlay_module
@@ -475,6 +477,12 @@ def test_scroll_search_now_ocr_mode_builds_a_direct_check_fn(monkeypatch, tmp_pa
     assert ocr_calls[0][1:] == (1, 1)  # pinned to (1, 1) -- one cheap check per tick, no retry loop of its own
 
 
+@pytest.mark.skipif(
+    shutil.which("tesseract") is None,
+    reason="needs a real tesseract on PATH: without it the OCR path reports "
+           "the missing engine before it ever reaches the target-text "
+           "validation this test is checking",
+)
 def test_scroll_search_now_requires_target_text_for_ocr(tmp_path):
     api = _make_api(tmp_path)
     result = api.test_scroll_search_now(

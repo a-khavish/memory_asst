@@ -182,7 +182,24 @@ def test_setup_py_rejects_an_unknown_option_without_installing_anything():
 def test_setup_py_egg_info_really_runs_setuptools(tmp_path):
     """The other half of the dispatch, executed for real: a build
     command must produce build metadata, which only happens if
-    setuptools' own setup() was reached."""
+    setuptools' own setup() was reached.
+
+    Needs setuptools importable in THIS environment, which is not a
+    given and is not something `pip install .` requires: pip builds in
+    an isolated environment it provisions itself, so the project
+    installs perfectly well without setuptools present here. Invoking
+    setup.py directly, as this test does, is the one case that does
+    need it -- and since Python 3.12 it is no longer present by
+    default in a fresh environment, which is exactly how this failed
+    in CI. It is declared in the `dev` extra so a normal dev/CI
+    install has it; the skip covers anyone running the suite without
+    that extra.
+    """
+    pytest.importorskip(
+        "setuptools",
+        reason="setuptools isn't importable here, so setup.py's build-shim "
+               "branch cannot be executed; install the dev extra to run this",
+    )
     out = subprocess.run([sys.executable, "setup.py", "--quiet", "egg_info",
                           "--egg-base", str(tmp_path)],
                          capture_output=True, text=True, timeout=300,
