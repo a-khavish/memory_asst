@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install system deps (WebKit2GTK for pywebview, Xvfb)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgirepository1.0-dev gir1.2-webkit2-4.1 || \
+          sudo apt-get install -y xvfb libgirepository1.0-dev gir1.2-webkit2-4.0 || true
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          # requirements.txt first, matching the documented clone-and-
+          # install path in the README. tests/test_packaging.py asserts
+          # it stays in sync with pyproject.toml, but installing from it
+          # here is what proves the file actually resolves.
+          pip install -r requirements.txt
+          pip install -e ".[dev,scheduling,screen_recording]"
+
+      - name: Run tests
+        run: xvfb-run -a python -m pytest tests/ -q
+
+  install-path:
+    name: Install method 1 (clone -> requirements -> setup.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install system deps (WebKit2GTK for pywebview)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository1.0-dev gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.1 || \
+          sudo apt-get install -y libgirepository1.0-dev gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.0
+
+      # Exactly the three steps the README documents, run as written.
+      # The installer's own final step verifies the installed package
+      # imports from a fresh subprocess, so this job failing means the
+      # documented install is genuinely broken -- which is otherwise
+      # easy to miss, since every other job installs with `pip install
+      # -e .` and would keep passing.
+      - name: Run the documented install
+        run: |
+          pip install -r requirements.txt
+          python setup.py -y --extras scheduling
+
+      - name: Confirm the install works from outside the checkout
+        run: |
+          cd "$HOME"
+          python -c "import memory_asst, importlib.metadata as m; \
+            print('memory_asst', m.version('memory_asst'))"
+          memory_asst --help
+
+      - name: Confirm the shortcut was registered
+        run: |
+          test -f "$HOME/.local/share/applications/memory_asst.desktop"
+          cat "$HOME/.local/share/applications/memory_asst.desktop"
+
+      # pip must still be able to build the project with setup.py
+      # present -- the dual-mode dispatch's whole reason for existing.
+      - name: Confirm pip can still build a wheel
+        run: |
+          pip wheel . --no-deps -w /tmp/wheelhouse
+          ls /tmp/wheelhouse/*.whl

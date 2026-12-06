@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  /* Small "mini window" widget -- a real, framed, non-resizable,
+     non-maximizable, minimizable OS window (see overlay.py's
+     CountdownOverlay), not a borderless overlay glued to the desktop
+     -- so this page paints an actual opaque themed background instead
+     of staying transparent. Colors match the main app's dark
+     "hacker terminal" theme (webui/style.css's --bg/--panel), plus
+     whatever section-specific accent color Python passes into
+     setCountdownText() below -- duplicated here rather than shared
+     since this is a standalone page with no build step pulling in the
+     main stylesheet.
+
+     Shows exactly three lines, plus one OPTIONAL 4th, top to bottom:
+       1. which section the countdown belongs to (bigger than the
+          other two -- the most prominent line)
+       2. the unchanging part of the countdown, as a terminal-style
+          "> " prompt followed by e.g. "Delay before recording:"
+       3. the part that actually ticks/changes, e.g. "5 second(s)" or
+          "00:25:30", on its own line right below line 2 -- so the
+          number changing never reflows or resizes anything else.
+       4. OPTIONAL -- a small, muted hint line (e.g. "Press
+          Ctrl+Alt+Shift+T at any time to stop this test."), used ONLY
+          by Test Now's own pre-test countdown (see overlay.py's
+          _test_match_now_worker); empty/absent for every other
+          countdown (Record/Play/Queue), which have no hotkey-cancel
+          concept and render identically to before this line existed.
+
+     Spacing between all three lines (and between the prompt glyph and
+     the text after it) is done with plain margins, deliberately NOT
+     CSS flexbox `gap` -- `gap` on flex containers is a relatively
+     recent addition several WebKit/GTK versions still in the wild
+     don't support, and pywebview's Linux backend in particular can
+     land on whatever WebKit2GTK happens to already be installed on
+     the machine, not something this app controls or can assume is
+     new enough. Margins have worked identically on every CSS engine
+     for decades, so they're the safe choice for spacing that has to
+     be right on hardware this project has no way to test against.
+
+     The dynamic value line and the optional hint line never wrap
+     (`white-space: nowrap`) -- both are always short/bounded in
+     practice ("5 second(s)", "00:25:30", "Press <hotkey> at any time
+     to stop this test."), so the window is sized generously enough
+     that those always fit on one line with real margin to spare.
+
+     The STATIC line is different: it's a full English sentence built
+     up from pieces (see overlay.py's own countdown_label, which
+     appends "(this WILL scroll it for real):" onto the base "Test
+     now -- switch to your target app:" for scroll-search tests), so
+     its length isn't bounded the same way -- a fixed, generous width
+     that comfortably fits the SHORT variant was confirmed (via a real
+     screenshot) to silently clip the LONGER variant instead of
+     wrapping or shrinking, since `white-space: nowrap` plus this
+     page's own `overflow: hidden` just cuts off whatever doesn't fit
+     rather than showing it. So the static line -- and only the static
+     line -- is allowed to wrap onto a second line (`white-space:
+     normal` on #countdown-static-line, `word-break: normal` so it
+     wraps on whole words) rather than ever being silently cut off;
+     `justify-content: flex-start` (top-aligned, not centered) plus a
+     generous window height means an extra wrapped line simply pushes
+     the lines below it down within the window's own bottom padding
+     rather than overlapping anything, and `overflow: hidden` on
+     `.mini-window` stays as a last-resort backstop beyond that. */
+  :root {
+    --bg: #0a0b12;
+    --panel: #12141d;
+    --border: #242939;
+    --muted: #7c88a0;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* Terminal-style monospace stack, applied explicitly everywhere in
+     this file (not just inherited) so nothing here can ever silently
+     fall back to a generic sans-serif -- part of matching the main
+     app's own "hacker terminal" identity (see webui/style.css's
+     --mono), not just an incidental font choice. */
+  .mono {
+    font-family: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", "Fira Code",
+                 ui-monospace, Menlo, Consolas, monospace;
+  }
+  .mini-window {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    /* overflow-y: auto, NOT hidden -- confirmed a real bug (reported
+       with a screenshot from a real Windows machine): the 4th line
+       (the cancel-hotkey hint -- see #countdown-cancel-hint below)
+       was completely absent, not merely clipped, even though this
+       exact same content renders correctly with real margin to spare
+       under this project's own Xvfb-based testing. The most likely
+       explanation is the same "unexplained shrinkage on a real, DPI-
+       scaled Windows display" this app has already run into more than
+       once elsewhere (see overlay.py's own TestResultOverlay._HEIGHT
+       docstring for the fullest account of it) -- this window's own
+       actual rendered client area can apparently come out smaller
+       than the logical width/height it was created with, for reasons
+       this sandbox has no real Windows display to reproduce or
+       measure. Rather than keep guessing yet another fixed size and
+       hoping it's finally enough (this project's own history already
+       shows that doesn't reliably work), overflow-y: auto means that
+       IF the real rendered area ever again comes out smaller than
+       this content needs, the least important-to-see-first line
+       simply scrolls into view instead of silently vanishing with no
+       trace and no way to know it was ever there -- the hint text is
+       genuinely important (it's the only on-screen reminder of how to
+       cancel), so losing it silently is a real problem hiding it
+       behind a scrollbar the person can actually discover isn't. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 26px 26px 20px 26px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+  }
+  .mini-window::-webkit-scrollbar { width: 6px; }
+  .mini-window::-webkit-scrollbar-track { background: transparent; }
+  .mini-window::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 3px; }
+  #countdown-label {
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    margin: 0 0 18px 0;
+    /* Color set inline per update (see setCountdownText) -- matches
+       whichever section this countdown belongs to. */
+  }
+  #countdown-static-line {
+    /* Deliberately NOT nowrap -- see the top-of-file comment: the
+       static line's own text length isn't bounded the way the other
+       lines are, so it wraps onto a second line rather than getting
+       silently clipped by .mini-window's own overflow:hidden. */
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    margin: 0 0 12px 0;
+  }
+  #countdown-prompt {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--muted);
+    /* The actual gap between the prompt glyph and the label text --
+       plain margin, not flex `gap` (see the top-of-file comment). */
+    margin-right: 12px;
+  }
+  #countdown-static {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+  }
+  /* The dynamic value -- "5 second(s)" / "00:25:30" / etc -- on its
+     own line directly below the static one, indented (via margin, not
+     an inherited flex offset) to line up under the static label
+     rather than under the prompt glyph above it. This is the part
+     that actually changes on every tick, styled larger/brighter than
+     the static label so it reads as the "live" half of the pair. */
+  #countdown-dynamic {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+    /* Prompt glyph width + its margin-right above, so this lines up
+       under countdown-static instead of countdown-prompt. */
+    margin-left: 27px;
+    /* Color set inline per update (see setCountdownText). */
+  }
+  /* Optional 4th line -- empty text collapses it visually (no border/
+     background of its own to leave a gap behind), same minimalist
+     "just set textContent" approach the other lines already use; no
+     hidden-class convention exists elsewhere in this file so none is
+     introduced just for this. */
+  #countdown-cancel-hint {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    white-space: nowrap;
+    margin: 14px 0 0 0;
+  }
+  #countdown-cursor {
+    display: inline-block;
+    margin-left: 3px;
+    color: var(--muted);
+    animation: cursor-blink 1s step-end infinite;
+  }
+  @keyframes cursor-blink { 50% { opacity: 0; } }
+  @keyframes countdown-pulse {
+    0%   { opacity: 0.7; }
+    100% { opacity: 1; }
+  }
+  #countdown-dynamic.pulse { animation: countdown-pulse 0.35s ease-out; }
+</style>
+</head>
+<body>
+  <div class="mini-window">
+    <div id="countdown-label" class="mono"></div>
+    <div id="countdown-static-line">
+      <span id="countdown-prompt" class="mono">&gt;</span><span id="countdown-static" class="mono"></span>
+    </div>
+    <div id="countdown-dynamic" class="mono"></div>
+    <div id="countdown-cancel-hint" class="mono"></div>
+  </div>
+  <script>
+    // Called from Python via window.evaluate_js -- see overlay.py's
+    // CountdownOverlay.update(). No pywebview.api round trip needed
+    // for this one-directional, Python-drives-the-page use case.
+    //
+    // label: which section this countdown is for, e.g. "Record section".
+    // staticText: the unchanging part, e.g. "Delay before recording:".
+    // dynamicText: the part that ticks/changes, e.g. "5 second(s)".
+    // accent / accentBright: hex colors matching that section's own
+    // sidebar identity (webui/style.css) -- accent for the section
+    // label and static line, accentBright for the dynamic value, so
+    // everything reads clearly against the dark background while
+    // staying visually tied to the same color as the sidebar's
+    // Record/Play/Queue entry.
+    // cancelHint: OPTIONAL 4th line -- ALWAYS an explicit string from
+    // the Python side (never omitted -- this is a hand-built
+    // evaluate_js call string, not a real JS call with real default-
+    // parameter semantics), "" meaning "no hint line" for every
+    // ordinary Record/Play/Queue countdown.
+    function setCountdownText(label, staticText, dynamicText, accent, accentBright, cancelHint) {
+      const labelEl = document.getElementById("countdown-label");
+      labelEl.textContent = label;
+      labelEl.style.color = accent;
+      labelEl.style.textShadow = `0 0 12px ${accent}88`;
+
+      document.getElementById("countdown-static").textContent = staticText;
+
+      const dynamicEl = document.getElementById("countdown-dynamic");
+      dynamicEl.innerHTML = "";
+      const valueSpan = document.createElement("span");
+      valueSpan.textContent = dynamicText;
+      valueSpan.style.color = accentBright;
+      valueSpan.style.textShadow = `0 0 12px ${accent}80`;
+      dynamicEl.appendChild(valueSpan);
+      const cursorSpan = document.createElement("span");
+      cursorSpan.id = "countdown-cursor";
+      cursorSpan.className = "mono";
+      cursorSpan.textContent = "_";
+      dynamicEl.appendChild(cursorSpan);
+
+      dynamicEl.classList.remove("pulse");
+      void dynamicEl.offsetWidth; // restart the animation on every update
+      dynamicEl.classList.add("pulse");
+
+      // Empty text simply collapses the line -- no separate hide/show
+      // needed (see this file's own top-of-file comment).
+      document.getElementById("countdown-cancel-hint").textContent = cancelHint || "";
+    }
+  </script>
+</body>
+</html>

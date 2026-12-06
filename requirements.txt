@@ -1,0 +1,53 @@
+# memory_asst -- runtime dependencies for the git-clone install path:
+#
+#     git clone <repo> && cd memory_asst
+#     pip install -r requirements.txt
+#     python setup.py
+#
+# This file deliberately lists ONLY the base runtime dependencies --
+# the exact same set as pyproject.toml's own [project] dependencies,
+# kept byte-for-byte in sync by tests/test_requirements_txt.py (which
+# fails if the two ever drift apart). pyproject.toml remains the single
+# source of truth for packaging; this file exists because `pip install
+# -r requirements.txt` is the install step people expect to find in a
+# freshly-cloned Python repo, and because it lets the dependencies be
+# installed BEFORE setup.py runs (setup.py itself needs none of them,
+# but the verification step at the end of it does -- see setup.py).
+#
+# Step 3 above (`python setup.py`) installs memory_asst itself, creates
+# the desktop/Start Menu shortcut, and checks for the system packages
+# pip genuinely cannot install for you (WebKit2GTK on Linux -- see
+# README). Running `pip install .` by hand instead of setup.py also
+# works and installs the identical package; you just don't get the
+# shortcut or the system-dependency check.
+#
+# The OPTIONAL extras are not listed here -- install the ones you want
+# with their own extra name, which keeps them individually optional
+# the way pyproject.toml defines them:
+#
+#     pip install -r requirements.txt
+#     pip install ".[scheduling]"        # cron-style task scheduling
+#     pip install ".[screen_recording]"  # debug screen recording
+#     pip install ".[windows]"           # Windows-only special actions
+#     pip install ".[dev]"               # pytest, to run the test suite
+#
+# setup.py can install those for you too -- `python setup.py --extras
+# scheduling,screen_recording` -- and on Windows it adds the `windows`
+# extra automatically, since every entry in it is Windows-only anyway.
+#
+# Two external, non-Python tools are also optional and are NOT pip-
+# installable at all (both are looked up on PATH at runtime, with a
+# clear in-app error if absent, never a crash):
+#   * tesseract -- the OCR engine behind "OCR Text" steps (see ocr.py)
+#   * ffmpeg    -- screen recording (see screen_recorder.py); the
+#                  Record screen can also download it for you on
+#                  Windows/Linux (see ffmpeg_installer.py)
+
+pynput>=1.7.6
+pywebview>=5.0
+pystray>=0.19.5
+pyperclip>=1.8
+Pillow>=10.0
+numpy>=1.24
+opencv-python>=4.8
+pygame-ce>=2.5

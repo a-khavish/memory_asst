@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  /* Same freeze-then-select mechanic and coordinate math as
+     overlay_screen_ir.html's own "Screen 2" (drag-select over a
+     frozen screenshot) -- this page is that same idea on its own,
+     standalone, for the Screenshot special action's region picker
+     (see overlay.py's select_screen_region), which doesn't need
+     Screen IR's click-capture or zoom/crop steps, just the freeze +
+     drag-select + confirm/cancel part. Same accent palette as the
+     main app's own style.css, duplicated rather than linked for the
+     same standalone-pywebview-page reason overlay_screen_ir.html
+     already documents. */
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #0a0b12;
+    overflow: hidden;
+    cursor: crosshair;
+    font-family: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", "Fira Code",
+                 ui-monospace, Menlo, Consolas, monospace;
+    user-select: none;
+  }
+  #stage {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+  }
+  #hint {
+    position: fixed;
+    top: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(18, 20, 29, 0.94);
+    border: 1px solid #2a3145;
+    color: #d7dff1;
+    font-size: 13px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    pointer-events: none;
+    /* Same overflow-safety fix as overlay_screen_ir.html's own
+       #banner -- see that file's comment for the full reasoning. This
+       text is shorter so less likely to clip in practice, but a
+       narrow/small display could still cut it without this. */
+    max-width: min(820px, 90vw);
+    white-space: normal;
+    text-align: center;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+  }
+  #hint strong { color: #a6a3ff; }
+  #selection-rect {
+    position: absolute;
+    border: 3px solid #ff3b3b;
+    background: rgba(255, 59, 59, 0.08);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+    display: none;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <div id="hint">Drag to select the screenshot region, then press <strong>Enter</strong> to confirm, or <strong>Esc</strong> to cancel.</div>
+  <div id="selection-rect"></div>
+
+  <script>
+    // Same keyboard-focus fix as overlay_screen_ir.html's own
+    // grabKeyboardFocus -- see that file's comment for the full
+    // reasoning (confirmed real: ESC/Enter silently did nothing until
+    // the first mouse click happened to grant focus as a side effect).
+    function grabKeyboardFocus() {
+      try { window.focus(); } catch (e) {}
+      try { document.body.tabIndex = -1; document.body.focus(); } catch (e) {}
+    }
+    grabKeyboardFocus();
+    window.addEventListener("load", grabKeyboardFocus);
+
+    const canvas = document.getElementById("stage");
+    const ctx = canvas.getContext("2d");
+    const rectEl = document.getElementById("selection-rect");
+
+    let desktopImg = null;
+    let offsetX = 0, offsetY = 0;  // absolute virtual-desktop coords of image (0,0) -- see overlay.py
+    let dragStart = null;
+    let region = null;  // {x0,y0,x1,y1} in CANVAS-PIXEL (image-local) coords
+
+    function resizeCanvasToWindow() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function initRegionSelect(fileUri, ox, oy) {
+      offsetX = ox;
+      offsetY = oy;
+      grabKeyboardFocus();
+      resizeCanvasToWindow();
+      desktopImg = new Image();
+      desktopImg.onload = () => render();
+      desktopImg.src = fileUri;
+      // Explicit return value -- see overlay_screen_ir.html's own
+      // initScreenIR for why this matters (the same
+      // undefined-collides-with-the-failure-sentinel bug applies here
+      // identically, and was fixed there for the same reason).
+      return true;
+    }
+    // Exposed for Python's evaluate_js call -- see overlay.py.
+    window.initRegionSelect = initRegionSelect;
+
+    window.addEventListener("resize", () => {
+      resizeCanvasToWindow();
+      render();  // guarded below by the same "desktopImg not loaded yet" check
+    });
+
+    // Same scale-to-fit + coordinate-conversion approach as
+    // overlay_screen_ir.html's own fitRect/clientToImage -- see that
+    // file's comments for the full reasoning (in short: derived from
+    // the canvas's own real rendered size vs. the image's real pixel
+    // dimensions, so it's correct regardless of devicePixelRatio,
+    // window manager quirks, or exactly how this backend chose to lay
+    // the canvas out -- nothing here assumes or reads
+    // window.devicePixelRatio at all).
+    function fitRect() {
+      const iw = desktopImg.naturalWidth, ih = desktopImg.naturalHeight;
+      const cw = canvas.width, ch = canvas.height;
+      const scale = Math.min(cw / iw, ch / ih);
+      const dw = iw * scale, dh = ih * scale;
+      const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+      return { scale, dx, dy, iw, ih };
+    }
+
+    function clientToImage(clientX, clientY) {
+      const f = fitRect();
+      const x = (clientX - f.dx) / f.scale;
+      const y = (clientY - f.dy) / f.scale;
+      return { x: Math.round(x), y: Math.round(y) };
+    }
+
+    function imageToClient(x, y) {
+      const f = fitRect();
+      return { x: f.dx + x * f.scale, y: f.dy + y * f.scale };
+    }
+
+    function render() {
+      if (!desktopImg) return;  // resize can fire before init -- see overlay_screen_ir.html's own identical guard
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const f = fitRect();
+      ctx.drawImage(desktopImg, f.dx, f.dy, f.iw * f.scale, f.ih * f.scale);
+      if (region) {
+        const p0 = imageToClient(region.x0, region.y0);
+        const p1 = imageToClient(region.x1, region.y1);
+        rectEl.style.left = Math.min(p0.x, p1.x) + "px";
+        rectEl.style.top = Math.min(p0.y, p1.y) + "px";
+        rectEl.style.width = Math.abs(p1.x - p0.x) + "px";
+        rectEl.style.height = Math.abs(p1.y - p0.y) + "px";
+        rectEl.style.display = "block";
+      } else {
+        rectEl.style.display = "none";
+      }
+    }
+
+    canvas.addEventListener("mousedown", (e) => {
+      dragStart = { x: e.clientX, y: e.clientY };
+      const p = clientToImage(e.clientX, e.clientY);
+      region = { x0: p.x, y0: p.y, x1: p.x, y1: p.y };
+      render();
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+      if (!dragStart) return;
+      const start = clientToImage(dragStart.x, dragStart.y);
+      const cur = clientToImage(e.clientX, e.clientY);
+      region = {
+        x0: Math.min(start.x, cur.x), y0: Math.min(start.y, cur.y),
+        x1: Math.max(start.x, cur.x), y1: Math.max(start.y, cur.y),
+      };
+      render();
+    });
+
+    canvas.addEventListener("mouseup", () => {
+      dragStart = null;
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        // A real drag has to have happened -- a bare click (0-size
+        // selection) isn't a usable screenshot region, same guard the
+        // previous transparent-overlay version of this page had.
+        if (region && (region.x1 - region.x0) > 2 && (region.y1 - region.y0) > 2) {
+          pywebview.api.confirm_region(
+            region.x0 + offsetX, region.y0 + offsetY,
+            region.x1 - region.x0, region.y1 - region.y0);
+        }
+      } else if (e.key === "Escape") {
+        pywebview.api.cancel_region();
+      }
+    });
+  </script>
+</body>
+</html>

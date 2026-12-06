@@ -1,0 +1,31 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="memory_asst logo">
+  <defs>
+    <linearGradient id="tile" x1="80" y1="64" x2="432" y2="448" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C7CF6"/>
+      <stop offset="0.55" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="96" y1="80" x2="256" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="ds" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#3B1E86" flood-opacity="0.35"/>
+    </filter>
+  </defs>
+
+  <!-- App tile -->
+  <rect x="48" y="48" width="416" height="416" rx="112" fill="url(#tile)" filter="url(#ds)"/>
+  <rect x="48" y="48" width="416" height="416" rx="112" fill="url(#sheen)"/>
+  <rect x="48.5" y="48.5" width="415" height="415" rx="111.5" stroke="#FFFFFF" stroke-opacity="0.14"/>
+
+  <!-- Replay loop: an open ring with an arrowhead = "runs on repeat" -->
+  <path d="M256 140
+           A116 116 0 1 1 168 182"
+        stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="30" stroke-linecap="round" fill="none"/>
+  <!-- Arrowhead closing the loop at top -->
+  <path d="M256 108 L256 172 L300 140 Z" fill="#FFFFFF"/>
+
+  <!-- Play triangle in the center = "replay" -->
+  <path d="M228 206 L228 306 L318 256 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="18" stroke-linejoin="round"/>
+</svg>

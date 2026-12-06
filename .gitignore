@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Packaged-installer build output (see packaging/build_installer.py).
+# The .iss script and the marker file are both GENERATED per build from
+# templates in build_installer.py -- the templates are the source, and
+# a committed copy of either would silently go stale.
+packaging/memory_asst.iss
+packaging/_install_marker.txt
+
+# Test / tooling caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# This app's own runtime data, in case anyone ever runs it with HOME
+# pointed at the checkout. Recorded tasks and credentials must never
+# be committed.
+.memory_asst/

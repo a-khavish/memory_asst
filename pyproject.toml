@@ -1,0 +1,169 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "memory_asst"
+version = "0.1.0"
+description = "Record PC tasks (clicks, typed text, scrolls) with semantic context, auto-generate a human-readable log, and replay them on a schedule."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "pynput>=1.7.6",
+    "pywebview>=5.0",
+    # System tray icon + notifications for headless/background mode
+    # (see tray.py's own module docstring) -- cross-platform via a
+    # single well-maintained package rather than hand-rolling raw
+    # Shell_NotifyIcon/GTK StatusIcon bindings separately per platform,
+    # the way this project prefers for smaller, single-API needs (see
+    # win32_input.py's own SendInput work) -- a full tray icon
+    # (window class + message loop + icon resource handling + context
+    # menu construction, times two platforms) is a meaningfully larger
+    # surface than that, and pystray already correctly handles the
+    # GTK-main-loop-sharing concern this project's own Linux backend
+    # (pywebview's GTK backend) needs -- see tray.py's own docstring
+    # for the verification behind that specific claim. Pulls in
+    # Pillow (also already a Windows-extras dependency here, for
+    # screenshot special actions -- pystray needs it cross-platform,
+    # for tray icon image handling) and, on Linux, python-xlib (this
+    # project's own linux_input.py already depends on it too).
+    "pystray>=0.19.5",
+    # Cross-platform clipboard write -- used to put the CURRENT public
+    # URL on the OS clipboard immediately before playing the Send
+    # Public URL via WhatsApp/Email tasks (see webui_app.py's own
+    # _send_link_worker), so a task recorded with a Ctrl+V paste step
+    # always sends whatever URL is live right now, never whatever was
+    # on the clipboard back when the task was originally recorded. A
+    # small, single-purpose, well-established package rather than
+    # hand-rolling three separate OS-specific clipboard code paths.
+    "pyperclip>=1.8",
+    # Screen-based image recognition steps ("Screen IR", see
+    # events.py's ImageRecognitionEvent / overlay.py's freeze-and-select
+    # flow): Pillow grabs the frozen full-desktop screenshot cross-
+    # platform (same ImageGrab API special_actions.py's Windows-only
+    # screenshot action already relies on -- promoted to a base
+    # dependency here since Screen IR itself isn't Windows-only), numpy
+    # + opencv-python are the multi-scale template-matching engine used
+    # on playback to re-locate a recorded region on the live screen.
+    # opencv-python (not -headless): this app already creates real
+    # on-screen windows everywhere else (pywebview), so the extra
+    # GUI-library weight -headless exists to avoid isn't saving
+    # anything here, and the plain package is the better-supported,
+    # more commonly prebuilt-wheel-available default across platforms.
+    "Pillow>=10.0",
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    # Sound-effect playback (see sound.py's own module docstring) --
+    # the preferred path for every start/stop/pause/resume/cancel/skip
+    # tone this app plays, ahead of that module's own pre-existing,
+    # more failure-prone platform-specific fallback (winsound.Beep on
+    # Windows, afplay/paplay elsewhere) -- switched to directly in
+    # response to a real, reported "sounds sometimes play, sometimes
+    # don't" symptom. Genuinely optional at runtime, not a hard
+    # requirement (see sound.py's own init_pygame_mixer docstring: a
+    # real, tested case -- no audio device available at all -- means
+    # this can fail to initialize, and the app stays fully usable
+    # either way), but still listed here as a real dependency since
+    # it's the preferred path whenever it does work, not an
+    # afterthought.
+    # Sound-effect playback (see sound.py's own module docstring) --
+    # the preferred path for every start/stop/pause/resume/cancel/skip
+    # tone this app plays, ahead of that module's own pre-existing,
+    # more failure-prone platform-specific fallback (winsound.Beep on
+    # Windows, afplay/paplay elsewhere) -- switched to directly in
+    # response to a real, reported "sounds sometimes play, sometimes
+    # don't" symptom. REQUIRED, not optional (see cli.py's own main()
+    # and sound.py's own init_pygame_mixer docstring): this app now
+    # refuses to launch at all if this fails to initialize.
+    #
+    # pygame-ce ("Community Edition"), not the classic "pygame"
+    # package on PyPI -- a confirmed, necessary substitution, not a
+    # style preference: classic pygame currently has NO prebuilt wheel
+    # for Python 3.13/3.14 on Windows at all, and its own from-source
+    # build path is separately broken on any modern setuptools (it
+    # still calls distutils.msvccompiler, removed from Python's own
+    # stdlib in 3.12 and later removed from setuptools' own bundled
+    # copy too) -- confirmed as a real, live installation failure, not
+    # a theoretical concern, and confirmed unresolved across multiple
+    # open upstream pygame issues as of this writing. pygame-ce is the
+    # actively-maintained fork by pygame's own former core developers,
+    # a genuine drop-in replacement (still `import pygame`, identical
+    # API for everything this module uses -- verified directly, not
+    # assumed), with real published wheels covering Python 3.10-3.14
+    # on Windows/macOS/Linux -- the same substitution other real
+    # projects hitting this identical problem have already made.
+    "pygame-ce>=2.5",
+]
+# OCR text-recognition steps ("OCR Text", see events.py's OcrTextEvent
+# / overlay.py's shared freeze-and-select flow, the same one Screen IR
+# uses -- see that function's own mode parameter) call the tesseract
+# OCR ENGINE directly via subprocess (see ocr.py's own top-level
+# docstring for why this deliberately does NOT go through the
+# pytesseract package as a dependency -- its own internal subprocess
+# call doesn't suppress the console window it creates on Windows,
+# confirmed as a real, reported problem there). tesseract itself is a
+# separate binary this package does NOT install -- same "optional
+# external tool, checked on PATH, clear error if missing" pattern
+# already established for ffmpeg (see screen_recorder.py's
+# find_ffmpeg), not a bundled/self-contained OCR model.
+
+[project.optional-dependencies]
+scheduling = ["apscheduler>=3.10"]
+# PyAudioWPatch is Windows-only and lives here (not in screen_recording
+# below) because it does something screen_recording's cross-platform
+# `sounddevice` genuinely cannot: WASAPI loopback ("record what you
+# hear") capture. Plain PortAudio/sounddevice has no loopback support on
+# any platform (see the long-open feature request at
+# https://github.com/spatialaudio/python-sounddevice/issues/281) --
+# PyAudioWPatch is a patched PortAudio build that adds exactly this one
+# capability on Windows. See screen_recorder.py's module docstring for
+# how internal-audio capture differs by platform.
+#
+# pycaw + comtypes: Windows Core Audio (volume/mute, speaker and mic)
+# for the special_actions catalog. wmi: WMI-based display brightness
+# control (laptop panels only -- external monitors need DDC/CI, which
+# this doesn't attempt). Pillow (screenshot capture via ImageGrab) is
+# no longer listed here -- it moved to the base dependencies above
+# once Screen IR needed it cross-platform, not just on Windows.
+# See special_actions.py for what each remaining entry is used for and
+# the Linux equivalents (no extra Python deps needed there -- pactl/
+# brightnessctl/a screenshot CLI, all external system tools like
+# ffmpeg above).
+windows = [
+    "uiautomation>=2.0.20", "pythonnet>=3.0", "PyAudioWPatch>=0.2.12.7",
+    "pycaw>=20230407", "comtypes>=1.2", "wmi>=1.5.1",
+]
+# Everything the optional debug screen-recording feature needs on the
+# Python side. `numpy` isn't listed explicitly: sounddevice depends on
+# it already. Also needs ffmpeg -- either found on PATH, or downloaded
+# automatically into this app's own data directory via the Record
+# screen's "Download ffmpeg" button on Windows/Linux (see
+# ffmpeg_installer.py); on macOS it still has to be installed
+# separately (e.g. `brew install ffmpeg`).
+screen_recording = ["sounddevice>=0.4.6"]
+# pywebview's GTK backend on Linux needs WebKit2GTK, a *system* package
+# pip can't install for you -- see README for the apt/dnf command for
+# your distro. macOS and Windows need nothing extra beyond `pip install
+# .` (pywebview pulls in pyobjc-* / pythonnet automatically via its own
+# platform markers).
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+memory_asst = "memory_asst.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["memory_asst*"]
+
+[tool.setuptools.package-data]
+memory_asst = [
+    "webui/*.html", "webui/*.css", "webui/*.js",
+    "webui/assets/*.svg", "webui/assets/*.png", "webui/assets/*.ico",
+    "webui/doc-images/*.png", "webui/doc-images/*.gif",
+    "assets/*.png", "assets/*.ico",
+]
+
+[tool.pytest.ini_options]
+markers = [
+    "network: exercises a real network request (e.g. confirming an external download URL is still live) rather than a fake/local one -- still runs by default, just documented as the reason a specific test needs real connectivity.",
+]

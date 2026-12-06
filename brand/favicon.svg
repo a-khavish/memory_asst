@@ -1,0 +1,14 @@
+<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="memory_asst">
+  <defs>
+    <linearGradient id="ftile" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7C7CF6"/>
+      <stop offset="0.55" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#7C3AED"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#ftile)"/>
+  <!-- Simplified: bold replay ring + play triangle, legible at 16px -->
+  <path d="M32 15 A17 17 0 1 1 20 20" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+  <path d="M32 9 L32 21 L41 15 Z" fill="#FFFFFF"/>
+  <path d="M27 25 L27 39 L39 32 Z" fill="#FFFFFF"/>
+</svg>

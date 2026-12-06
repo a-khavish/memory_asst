@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  /* Small "mini window" widget -- a real, framed, non-resizable,
+     non-maximizable, minimizable OS window (see overlay.py's
+     TestResultOverlay), same visual family as overlay_countdown.html
+     (same colors, same monospace "hacker terminal" identity,
+     duplicated rather than shared for the same "standalone page, no
+     build step" reason that file's own docstring explains) -- but
+     genuinely interactive, unlike that one: a real message, a real
+     Confirm button, and its own auto-close countdown line. */
+  :root {
+    --bg: #0a0b12;
+    --panel: #12141d;
+    --border: #242939;
+    --muted: #7c88a0;
+    --success: #34e39a;
+    --danger: #ff4d6a;
+    /* Neutral "deliberately stopped" state -- distinct from both
+       success (green) and danger (red), reusing this app's own
+       existing accent/info color rather than inventing a new one (see
+       webui/style.css's --accent/--accent-bright, this app's own
+       calm blue/cyan used for its default, non-success/danger accent
+       identity everywhere else). Used only when `cancelled` is true
+       (see setResultText) -- a test the person deliberately stopped
+       via the cancel_test_now hotkey isn't a failure, so it shouldn't
+       be styled like one. */
+    --cancelled: #7c7cf6;
+    --cancelled-bright: #6fd6ff;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .mono {
+    font-family: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", "Fira Code",
+                 ui-monospace, Menlo, Consolas, monospace;
+  }
+  .mini-window {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    /* Bottom padding raised well past the top (was 20px, LESS than
+       the top's own 24px) -- confirmed via a real screenshot that the
+       Confirm button, as the last element, read as visually cramped
+       against the window's own bottom edge even once the earlier
+       _HEIGHT increase (overlay.py's own TestResultOverlay) had
+       already fixed outright cropping -- those are two different
+       problems: enough room to not clip content, and enough room to
+       not look cramped, aren't the same target. */
+    /* Bottom padding raised well past the top (was 20px, LESS than
+       the top's own 24px) -- confirmed via a real screenshot that the
+       Confirm button, as the last element, read as visually cramped
+       against the window's own bottom edge even once an earlier
+       _HEIGHT increase had already fixed outright cropping -- those
+       are two different problems: enough room to not clip content,
+       and enough room to not look cramped, aren't the same target.
+       Raised again (34px -> 50px) after a SECOND real screenshot,
+       from a real Windows machine this time, still showed it cramped
+       despite this module's own sandbox testing (no real Windows DPI
+       scaling to exercise there) measuring generous space at 34px --
+       see TestResultOverlay's own _HEIGHT docstring in overlay.py for
+       the fuller "why this keeps needing more than expected" story;
+       this is the CSS-side half of the same safety-margin response. */
+    padding: 24px 26px 50px 26px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  #result-label {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    margin: 0 0 16px 0;
+    /* Color set inline per setResultText -- matches the Screen IR
+       section identity (see overlay.py's own _SECTION_STYLES). */
+  }
+  #result-message {
+    font-size: 15px;
+    line-height: 1.5;
+    margin: 0 0 18px 0;
+    /* Color set inline per setResultText -- success/danger depending
+       on whether the test actually found a match. */
+
+    /* Bounded height + its own internal scroll, rather than letting
+       this grow however tall its own text needs -- confirmed as a
+       real, live bug (reported with a real screenshot from a real
+       Windows machine): once the "also replay this step's own
+       actions" feature started appending an "Also replayed: ..."
+       sentence onto this same message (see overlay.py's own
+       _test_match_now_worker), a several-line result pushed
+       #result-confirm-btn down far enough to read as cramped against
+       the window's own bottom edge -- the THIRD time this exact
+       "message got longer than expected, button suffers" shape has
+       shown up here (see this file's own git history / TestResultOverlay's
+       _HEIGHT docstring in overlay.py for the two earlier, size-only
+       attempts at this same underlying problem). Capping this one
+       element's own height, rather than continuing to guess a bigger
+       fixed WINDOW size every time message text can grow further than
+       last time, is the fix that actually stops recurring: the
+       confirm button's own vertical position is now independent of
+       how long the message ends up being, permanently, not just for
+       whatever the longest message anyone happened to test with was.
+       4 lines' worth (line-height 1.5 * font-size 15px = 22.5px each)
+       comfortably fits every message this feature has ever produced
+       without scrolling in practice, while still guaranteeing nothing
+       below it ever gets crowded if a future message ends up longer
+       still (many replayed actions, say) -- it simply scrolls instead. */
+    max-height: 90px;
+    overflow-y: auto;
+    /* A visible-but-unobtrusive themed scrollbar (WebKit-based
+       backends -- Chromium/Safari/pywebview's own WebKit2GTK Linux
+       backend all support these; an engine that doesn't just falls
+       back to its own default scrollbar, still functional) rather
+       than the browser's own default light-on-dark bar, which would
+       otherwise be a jarring, out-of-theme bright stripe against this
+       page's own dark panel. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  #result-message::-webkit-scrollbar { width: 6px; }
+  #result-message::-webkit-scrollbar-track { background: transparent; }
+  #result-message::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  #result-countdown {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 0 0 22px 0;
+  }
+  #result-confirm-btn {
+    align-self: flex-start;
+    background: #101a2c; color: #e8f2ff;
+    border: 1px solid var(--border); border-radius: 5px;
+    padding: 10px 22px; font-family: inherit; font-size: 13px; font-weight: 700;
+    cursor: pointer;
+  }
+  #result-confirm-btn:hover { border-color: var(--success); }
+</style>
+</head>
+<body>
+  <div class="mini-window">
+    <div id="result-label" class="mono"></div>
+    <div id="result-message" class="mono"></div>
+    <div id="result-countdown" class="mono"></div>
+    <button id="result-confirm-btn" class="mono" onclick="confirmResult()">Confirm</button>
+  </div>
+  <script>
+    // Called from Python via window.evaluate_js -- see overlay.py's
+    // TestResultOverlay.show().
+    //
+    // label: section identity line, e.g. "Screen IR / OCR Text".
+    // message: the actual result text, e.g. "Match found -- score 91.2%.".
+    // ok: true (found -- styled success/green) or false (not found --
+    //     styled danger/red).
+    // accent / accentBright: hex colors matching the Screen IR
+    // section's own identity (accent used for the label line, same
+    // convention overlay_countdown.html's own setCountdownText
+    // already established).
+    // autoCloseSeconds: how long before this window closes itself
+    // automatically if the person doesn't click Confirm or the
+    // window's own close button first.
+    // cancelled: true when this result is from a Test Now run the
+    // person deliberately stopped early (see overlay.py's
+    // TestResultOverlay.show own cancelled parameter) -- wins over the
+    // ok?success:danger styling below regardless of ok's own value,
+    // since a cancelled run always also has ok=false but isn't a
+    // genuine failure.
+    let _closeTimer = null;
+
+    function confirmResult() {
+      if (_closeTimer !== null) { clearInterval(_closeTimer); _closeTimer = null; }
+      if (typeof pywebview !== "undefined" && pywebview.api && pywebview.api.confirm) {
+        pywebview.api.confirm();
+      }
+    }
+
+    function setResultText(label, message, ok, accent, accentBright, autoCloseSeconds, cancelled) {
+      const labelEl = document.getElementById("result-label");
+      labelEl.textContent = label;
+      labelEl.style.color = accent;
+      labelEl.style.textShadow = `0 0 12px ${accent}88`;
+
+      const messageEl = document.getElementById("result-message");
+      messageEl.textContent = message;
+      messageEl.style.color = cancelled ? "var(--cancelled)" : (ok ? "var(--success)" : "var(--danger)");
+
+      let remaining = Math.max(1, Math.round(autoCloseSeconds || 8));
+      const countdownEl = document.getElementById("result-countdown");
+      const renderCountdown = () => {
+        // Kept deliberately short -- confirmed via a real screenshot
+        // that the longer, fuller-sentence version this used to be
+        // could wrap to two lines and get cropped by this window's
+        // own height. Still says everything that actually matters
+        // (auto-closes, when, and that Confirm/closing early both
+        // work) without needing the room a full sentence does.
+        countdownEl.textContent =
+          `Auto-closing in ${remaining}s (or click Confirm)`;
+      };
+      renderCountdown();
+
+      if (_closeTimer !== null) clearInterval(_closeTimer);
+      _closeTimer = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          confirmResult();
+          return;
+        }
+        renderCountdown();
+      }, 1000);
+    }
+  </script>
+</body>
+</html>

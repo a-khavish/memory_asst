@@ -1,0 +1,3819 @@
+/* memory_asst -- modern dark theme, indigo/violet brand.
+   The palette below was refreshed to align with the app's logo (an
+   indigo->violet mark): richer, slightly-lifted neutral darks (less
+   pure-black, cooler and calmer than the original near-black blue),
+   brighter foreground/secondary text for legibility (the old --muted
+   sat well under 4.5:1 contrast), and a violet primary --accent that
+   ties the neutral chrome to the brand and to the already-violet auth
+   screen. The per-section identity colors further down are a
+   deliberately collision-checked system and are intentionally left
+   as-is -- only the shared neutrals + default accent change here, so
+   the refresh cascades everywhere those tokens are used without
+   disturbing any section's own recognizable color. */
+
+:root {
+  color-scheme: dark;
+  --bg: #0a0b12;
+  --bg-glow: radial-gradient(ellipse 1000px 560px at 50% -12%, rgba(124,124,246,0.13), transparent 62%);
+  --panel: #12141d;
+  --panel-raised: #191c28;
+  --border: #242939;
+  --border-bright: #35405c;
+  --fg: #d7dff1;
+  --muted: #7c88a0;
+  --label-fg: #aeb9d0;
+  --accent: #7c7cf6;
+  --accent-bright: #a6a3ff;
+  --accent-dim: #2b2a5e;
+  --success: #34e39a;
+  --success-bright: #6dffc4;
+  --danger: #ff4d6a;
+  --danger-bright: #ff8095;
+  --info: #ffb454;
+  --info-bright: #ffd18f;
+  /* Brand + elevation tokens (new) -- used by the refreshed sidebar
+     logo lockup and available for any modern component that wants
+     consistent depth/rounding. Purely additive; nothing that existed
+     before depends on them. */
+  --brand-grad: linear-gradient(135deg, #7c7cf6 0%, #6366f1 55%, #7c3aed 100%);
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(3,6,18,0.4);
+  --shadow-md: 0 6px 20px rgba(3,6,18,0.45);
+  --shadow-lg: 0 18px 48px rgba(3,6,18,0.55);
+  --mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", "Fira Code",
+          Consolas, "Courier New", monospace;
+  /* Clean UI sans stack for chrome/labels where a proportional face
+     reads more "modern app" than mono -- adopted selectively (see the
+     sidebar brand lockup) rather than swapped in globally, so the
+     app's mono-tuned layouts are untouched. */
+  --ui-sans: "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+             "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Base fallback for --section-accent* (see below) -- anything using
+     the section-accent variables outside a scoped #screen-X block (the
+     sidebar, mainly) just gets the app's default blue, unchanged from
+     before this system existed. */
+  --section-accent: var(--accent);
+  --section-accent-bright: var(--accent-bright);
+  --section-accent-dim: var(--accent-dim);
+}
+
+/* -- per-section color identity --------------------------------------------
+   Each section gets its own accent color, scoped via CSS custom
+   properties on that section's own root element (#screen-X) -- every
+   button/input focus ring/selected-state/etc. throughout style.css
+   that reads var(--section-accent...) instead of var(--accent...)
+   automatically picks up whichever section it's actually rendered
+   inside, with zero per-component overrides needed. This is what
+   makes Record feel identifiably blue, Play green, Describe violet,
+   Queue amber, Edit Task teal, and Logs a deliberately muted slate
+   (a reference/utility section, not a "do a thing" one, so it's
+   toned down rather than given a vivid identity color like the rest). */
+#screen-record { --section-accent: #2fb8ff; --section-accent-bright: #6fd6ff; --section-accent-dim: #14415e; }
+#screen-play   { --section-accent: #34e39a; --section-accent-bright: #6dffc4; --section-accent-dim: #145c3e; }
+#screen-describe { --section-accent: #b98cf2; --section-accent-bright: #d9baff; --section-accent-dim: #3f2a5c; }
+#screen-queue  { --section-accent: #ffb454; --section-accent-bright: #ffd18f; --section-accent-dim: #5c4014; }
+#screen-edit   { --section-accent: #4fd1c5; --section-accent-bright: #94ece2; --section-accent-dim: #164a44; }
+#screen-manage { --section-accent: #ff6b81; --section-accent-bright: #ffa3b2; --section-accent-dim: #5c1c28; }
+/* Every one of the 11 sections' three accent colors below is checked
+   against every other section's for how far apart they actually are
+   (plain Euclidean RGB distance, good enough for "can a person tell
+   these two apart"), not just picked by eye -- two sections landing
+   on visually-indistinguishable colors (Screen Recording vs Expose
+   API used to both be near-identical burnt oranges, and Schedule had
+   no override at all here, silently falling back to the same blue as
+   Record) is exactly the kind of thing eyeballing individual color
+   swatches in isolation misses, since each one looks fine on its own
+   and the clash only shows up once two sections' colors are actually
+   seen side by side. Every section's contents (buttons, borders,
+   picker highlights, etc.) all read var(--section-accent) and its two
+   siblings below rather than a hardcoded color of their own, so
+   fixing the three lines here is sufficient -- nothing else needs a
+   matching per-content-element edit. */
+#screen-screen-recording { --section-accent: #f53df2; --section-accent-bright: #ff80fd; --section-accent-dim: #5a1659; }
+#screen-logs   { --section-accent: #8a94a6; --section-accent-bright: #b7bfcc; --section-accent-dim: #333c4d; }
+/* Every task/queue-selection section (Play, Describe, Edit, Queue,
+   Manage, Schedule) needs its own identity color the same as every
+   other section -- Schedule used to have no entry here at all, which
+   meant it silently inherited the page's generic default --accent
+   (== Record's own blue, #2fb8ff) instead of a color of its own. */
+#screen-schedule { --section-accent: #bef53d; --section-accent-bright: #d9ff80; --section-accent-dim: #465a16; }
+/* Expose API stays in its original deliberately warning-toned family
+   (a burnt red-orange) -- this is the one section that changes this
+   computer's exposure to the local network, so a visually "be
+   careful here" identity fits, the same reasoning Manage's coral
+   leans into deletion. Nudged from the original #ff8a3d to sit at the
+   true midpoint between Manage's pink (351deg hue) and Queue's amber
+   (34deg) rather than crowding right next to Queue (8deg apart, the
+   two used to be genuinely hard to tell apart) -- same "be careful"
+   feel, properly spaced this time. */
+#screen-expose-api { --section-accent: #f5633d; --section-accent-bright: #ff9a80; --section-accent-dim: #5a2416; }
+/* Account moved off its original cyan (#5ec8d8), which sat only
+   ~15deg of hue from Edit's own teal (#4fd1c5) -- close enough that
+   the two read as the same color family. Blue keeps the same "calm,
+   not destructive or network-facing" feel the original cyan was
+   going for. */
+#screen-account { --section-accent: #3d78f5; --section-accent-bright: #80a8ff; --section-accent-dim: #162c5a; }
+/* Picked the same way as every other color on this page now is --
+   checked for genuine separation (RGB distance *and* hue distance)
+   against all 11 other sections' colors, not just chosen by eye --
+   see this app's own history of color-collision bugs for why that
+   check matters. A fresh green, distinct from Play's own spring-green
+   (over 30deg of hue and ~95 RGB-distance apart) despite both being
+   in the same loose "green" family. */
+#screen-customize-hotkeys { --section-accent: #60f047; --section-accent-bright: #93ff80; --section-accent-dim: #215a16; }
+/* Task Hotkeys (added this round) and Settings never got an entry in
+   this block at all -- with no #screen-X rule to match, both silently
+   fell through to the :root fallback (--section-accent: var(--accent),
+   the app's generic default blue) instead of a color of their own,
+   which is why Task Hotkeys read as visually identical to Settings:
+   neither had a real color, both were rendering the same fallback
+   blue (and coincidentally so was Record, whose blue *is* --accent).
+   Checked against all 12 other sections' colors the same RGB-distance
+   way as everything else here (min separation ~80, comfortably above
+   the closest existing pair, Play/Edit at ~54) before picking either.
+   Task Hotkeys gets a rose-magenta, the one open gap on the hue wheel
+   between Screen Recording's magenta and Manage's coral-pink that
+   wasn't already claimed. Settings, like Logs, is a reference/utility
+   section rather than a "do a thing" one, so it follows Logs' own
+   muted-neutral treatment instead of a vivid color -- but a warm
+   desaturated bronze/tan, not Logs' cool gray, so the two utility
+   sections still read as distinct from each other. */
+#screen-task-hotkeys { --section-accent: #f0249b; --section-accent-bright: #fa6ec0; --section-accent-dim: #5c123d; }
+#screen-settings { --section-accent: #ad865f; --section-accent-bright: #d9b898; --section-accent-dim: #473420; }
+
+/* Same six colors, mirrored on <body> (via a class switchToSection in
+   app.js keeps in sync with whichever section is active) -- needed
+   specifically for .content's own outer scrollbar below. .content is
+   the *parent* of every #screen-X, not a descendant of one, so it
+   can't inherit the scoped variables above the normal CSS-cascade way
+   every other section-local element does; this is the one exception
+   that needs a little JS help to know which section is current. */
+body.section-record { --section-accent: #2fb8ff; --section-accent-bright: #6fd6ff; --section-accent-dim: #14415e; }
+body.section-play   { --section-accent: #34e39a; --section-accent-bright: #6dffc4; --section-accent-dim: #145c3e; }
+body.section-describe { --section-accent: #b98cf2; --section-accent-bright: #d9baff; --section-accent-dim: #3f2a5c; }
+body.section-queue  { --section-accent: #ffb454; --section-accent-bright: #ffd18f; --section-accent-dim: #5c4014; }
+body.section-edit   { --section-accent: #4fd1c5; --section-accent-bright: #94ece2; --section-accent-dim: #164a44; }
+body.section-manage { --section-accent: #ff6b81; --section-accent-bright: #ffa3b2; --section-accent-dim: #5c1c28; }
+body.section-screen-recording { --section-accent: #f53df2; --section-accent-bright: #ff80fd; --section-accent-dim: #5a1659; }
+body.section-schedule { --section-accent: #bef53d; --section-accent-bright: #d9ff80; --section-accent-dim: #465a16; }
+body.section-logs   { --section-accent: #8a94a6; --section-accent-bright: #b7bfcc; --section-accent-dim: #333c4d; }
+body.section-expose-api { --section-accent: #f5633d; --section-accent-bright: #ff9a80; --section-accent-dim: #5a2416; }
+body.section-account { --section-accent: #3d78f5; --section-accent-bright: #80a8ff; --section-accent-dim: #162c5a; }
+body.section-customize-hotkeys { --section-accent: #60f047; --section-accent-bright: #93ff80; --section-accent-dim: #215a16; }
+body.section-task-hotkeys { --section-accent: #f0249b; --section-accent-bright: #fa6ec0; --section-accent-dim: #5c123d; }
+body.section-settings { --section-accent: #ad865f; --section-accent-bright: #d9b898; --section-accent-dim: #473420; }
+
+/* Manage's two sub-groups (Recorded tasks / Saved queues) used to
+   each borrow a different color here -- Record's blue for tasks,
+   Queue's amber for queues -- instead of Manage's own coral. Removed
+   on request: every section's own items/contents (including these
+   two sub-groups, their pickers, and their scrollbars) should match
+   that section's own accent color, with no per-subsection exceptions,
+   so both groups now simply inherit #screen-manage's own
+   --section-accent like everything else in the section. */
+
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  /* Modern app UI: a clean system-sans stack (native on every
+     platform -- SF on Apple, Segoe UI on Windows, Roboto on Android),
+     so it reads as a native modern app and needs no bundled webfont.
+     Monospace is retained deliberately, but only where it's genuinely
+     technical (logs, recorded action lines, timestamps, key chips,
+     code) -- see the .mono scope rule directly below. */
+  font-family: var(--ui-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  /* A single soft brand glow at the top -- the scanline texture the
+     old terminal theme layered on top was dropped for a cleaner,
+     modern surface. */
+  background-image: var(--bg-glow);
+}
+
+/* Monospace scope -- the technical/log/value content that genuinely
+   reads better fixed-width, now that the app's default face is sans.
+   Everything here is data the person reads or scans (a recorded action
+   line, a log entry, a timestamp, a key combo, a code/preformatted
+   block), not chrome. */
+.mono,
+code, pre, kbd,
+.actions-line, .actions-timestamp-link,
+.log-entry, .log-entry-times, .log-entry-desc,
+.schedule-history-entry,
+.req-icon,
+.key-chip, .hotkey-combo, .kbd {
+  font-family: var(--mono);
+}
+
+.app-layout {
+  display: flex;
+  flex-direction: row;
+  width: 100%;
+  height: 100%;
+}
+
+/* -- sidebar ------------------------------------------------------- */
+
+.sidebar {
+  width: 236px;
+  flex: 0 0 236px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0 14px 0;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--fg);
+  padding: 0 18px 18px 18px;
+  margin-bottom: 6px;
+}
+.sidebar-logo {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  border-radius: 7px;
+  filter: drop-shadow(0 3px 8px rgba(124,124,246,0.35));
+}
+.sidebar-wordmark {
+  font-family: var(--ui-sans);
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.1px;
+  white-space: nowrap;
+}
+.sidebar-brand .cursor {
+  color: var(--accent);
+  animation: blink 1.1s steps(1) infinite;
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* Takes up all the room .sidebar-brand/.sidebar-footer-row/
+   .sidebar-footer don't need (flex: 1, min-height: 0 so it's actually
+   allowed to shrink below its content size instead of forcing the
+   sidebar taller) and scrolls internally once the nav items exceed
+   that space, instead of the whole sidebar growing past the window or
+   nav items crowding into the Log out button below. */
+.nav-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 12px;
+}
+.nav-list::-webkit-scrollbar { width: 6px; }
+.nav-list::-webkit-scrollbar-track { background: transparent; }
+.nav-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.nav-list::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  color: var(--muted);
+  font-family: var(--ui-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  padding: 9px 12px;
+  margin: 1px 0;
+  cursor: pointer;
+  text-align: left;
+  /* No transition on color/background/border-color -- those now
+     depend on --section-accent, which lives on <body> (see
+     .nav-item.active below), not on this element itself. Switching
+     sections changes that ancestor's custom property and this
+     element's own .active class in the very same synchronous tick
+     (see switchToSection in app.js); WebKitGTK (confirmed via direct
+     testing against the real engine this app runs in) doesn't
+     reliably re-resolve a var()-dependent value for an in-flight
+     transition when the variable itself changes on an ancestor at
+     that same instant -- it was intermittently getting stuck showing
+     whichever section's color happened to resolve first, for the
+     rest of the session, regardless of which section was actually
+     active. Removing the transition removes the ambiguity entirely:
+     the new value is simply used outright, no interpolation to get
+     wrong. The literal-hex-per-item version this replaced never hit
+     this, since each color was self-contained on the element itself,
+     with no ancestor-scoped var() in the mix at all.
+  */
+}
+.nav-item:hover { color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, transparent); }
+/* Nav icon -- inherits the item's current color (muted / hover / active
+   via currentColor on the inline SVG's stroke), so it lights up in the
+   section accent right along with the label. */
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.9;
+}
+.nav-icon svg { width: 18px; height: 18px; display: block; }
+.nav-label { flex: 1 1 auto; }
+/* Reads the exact same --section-accent/-bright/-dim variables every
+   #screen-X's own content already uses -- not a separate, hand-
+   maintained color per nav item. This works because switchToSection
+   (app.js) sets body.section-X in lockstep with which .nav-item gets
+   .active, and body.section-X (see the block below setting
+   --section-accent per section) is an ANCESTOR of .nav-item, so the
+   variable it sets is visible here through ordinary CSS inheritance --
+   .nav-item doesn't need to be a descendant of #screen-X itself for
+   this to work, just of <body>. A previous version of this rule was a
+   block of ~10 individual .nav-item[data-section="x"].active
+   overrides with their own literal hex copies of each section's
+   colors -- exactly the kind of hand-kept-in-sync duplication that
+   drifted out of sync with the real #screen-X colors more than once
+   (a section added later with no matching override here at all,
+   silently falling back to this rule's own default and colliding with
+   whichever other section also had no override; another section's
+   color changed in one place but not the other). Both classes of bug
+   are structurally impossible now: there is nothing left to keep in
+   sync by hand. */
+.nav-item.active {
+  color: var(--section-accent-bright);
+  background: color-mix(in srgb, var(--section-accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--section-accent) 30%, transparent);
+}
+.nav-item.active .nav-icon { opacity: 1; }
+
+.nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: transparent;
+  flex: 0 0 7px;
+  margin-left: auto;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+.nav-dot.pulse-accent {
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  animation: dot-pulse 1s ease-in-out infinite;
+}
+.nav-dot.pulse-success {
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+  animation: dot-pulse 1s ease-in-out infinite;
+}
+@keyframes dot-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%      { opacity: 0.4; transform: scale(0.75); }
+}
+
+.sidebar-footer-row {
+  margin-top: auto;
+  padding: 0 18px 10px 18px;
+}
+.sidebar-footer-row .field-error {
+  margin: 6px 0 0 0;
+  padding: 6px 8px;
+  font-size: 10.5px;
+  line-height: 1.4;
+}
+.sidebar-logout-btn {
+  width: 100%;
+  padding: 9px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-family: var(--ui-sans);
+  /* Danger-toned even at rest, not just on hover -- logging out ends
+     the current session outright (see the auth section's own "every
+     launch, not just once" reasoning for why that's treated as a real
+     action, not a casual one), so it gets the same "this one's worth
+     a second look" visual treatment Manage's own delete button and
+     every other genuinely destructive action in this app already
+     gets, rather than blending in with the sidebar's ordinary neutral
+     buttons until the exact moment the cursor happens to be over it. */
+  color: color-mix(in srgb, var(--danger) 70%, var(--muted));
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-radius: 9px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.sidebar-logout-btn:hover {
+  color: var(--danger-bright);
+  border-color: var(--danger);
+  background: rgba(255, 77, 106, 0.06);
+}
+.sidebar-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 16px 0 18px;
+}
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-raised);
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.theme-toggle:hover { color: var(--fg); border-color: var(--border-bright); }
+.theme-toggle svg { width: 16px; height: 16px; display: block; }
+/* Show the icon of the theme you'll switch TO: a sun in dark mode (tap for
+   light), a moon in light mode (tap for dark). */
+.theme-toggle .icon-moon { display: none; }
+.theme-toggle .icon-sun { display: block; }
+html[data-theme="light"] .theme-toggle .icon-sun { display: none; }
+html[data-theme="light"] .theme-toggle .icon-moon { display: block; }
+
+/* -- main content ---------------------------------------------------- */
+
+.content {
+  flex: 1;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 34px clamp(24px, 5vw, 64px);
+  /* Left-aligned reading column (a comfortable max-width on .screen),
+     the modern "app settings" layout -- the content sits a consistent
+     gutter away from the sidebar at every width instead of floating
+     stranded in the middle of a very wide browser window, while still
+     capping its own width so lines never run too long to read. */
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* Guaranteed-fit fallback: if content is ever taller than the window
+   (an unusual screen, very long status text, etc.) the content pane
+   itself just scrolls -- CSS's version of the same safety net built
+   for the old Tkinter UI, but built in for free instead of
+   hand-rolled. */
+.content::-webkit-scrollbar { width: 10px; }
+.content::-webkit-scrollbar-track { background: transparent; }
+.content::-webkit-scrollbar-thumb {
+  background: var(--section-accent-dim);
+  border-radius: 5px;
+}
+.content::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+/* align-self overrides .content's own default align-items (flex
+   items stretch to the container's cross-size by default) --
+   without this, .screen's box gets fixed at exactly .content's own
+   height regardless of how tall its actual content is; content
+   taller than that box then overflows it silently (default
+   overflow:visible), past the box's own bottom edge/padding, WITHOUT
+   .content's scrollHeight ever growing to account for it -- so
+   .content's overflow-y:auto has nothing to scroll, and a bottom
+   padding on any given #screen-X (see #screen-account below) has no
+   visible effect at all, since the box was never actually sized by
+   its own content plus padding to begin with. align-self:flex-start
+   makes each .screen size to its own natural (content-driven) height
+   instead, so .content correctly scrolls exactly as far as that
+   content -- including any bottom padding -- actually needs. */
+.screen { display: none; animation: fade-in 0.22s ease; width: 100%; max-width: 760px; align-self: flex-start; }
+.screen.active { display: block; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-family: var(--ui-sans);
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--fg);
+  margin: 4px 0 24px 0;
+}
+/* Colored marker bar -- the one strongest per-section visual cue,
+   since the title text itself stays var(--fg) (near-white) rather
+   than being tinted, for maximum readability of the section name
+   itself. */
+.section-title::before {
+  content: "";
+  display: block;
+  width: 4px;
+  height: 26px;
+  border-radius: 2px;
+  background: var(--section-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--section-accent) 70%, transparent);
+  flex-shrink: 0;
+}
+
+/* Every section's actual controls live inside this box rather than
+   flowing straight into .content -- gives each section its own
+   bounded, independently-scrollable panel (same scrollbar treatment
+   as .actions-box/.queue-list) instead of relying on the whole page
+   growing arbitrarily tall. Nothing is ever hidden: if a section's
+   content exceeds this box, it scrolls within the box; .content's own
+   overflow-y:auto (see above) remains a second-layer fallback beyond
+   that, but in normal use the box is what actually scrolls.
+   viewport-relative (not a fixed pixel figure) so it still fits
+   correctly on the smaller window size _centered_geometry falls back
+   to on a short/small display -- 140px accounts for .content's own
+   top/bottom padding plus .section-title, with some margin to spare. */
+.section-box {
+  max-height: max(200px, calc(100vh - 140px));
+  overflow-y: auto;
+  padding: 4px 12px 4px 2px;
+  margin: 0 -12px 0 -2px;
+}
+/* Only the Account screen currently stacks more than one .section-box
+   directly inside the same <section> (Change username / Change
+   password / Auto-login / ... as separate boxes, rather than one
+   section-box containing several .manage-group cards the way Manage
+   does, or plain .field-block rhythm within a single box the way
+   most other screens do) -- .section-box's own margin is 0 by
+   design (it's a scroll container, not a spacing unit), so two of
+   them stacked back to back had no breathing room between them at
+   all without this. */
+.section-box + .section-box {
+  margin-top: 24px;
+}
+.section-box::-webkit-scrollbar { width: 8px; }
+.section-box::-webkit-scrollbar-track { background: transparent; }
+.section-box::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.section-box::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+/* Account is the one screen with two .section-box panels stacked
+   (Change username / Change password) instead of the usual one --
+   letting each keep its own independent overflow/scrollbar on top of
+   .content's own outer one meant up to three scrollbars could show at
+   once for a single screen. .content already scrolls the whole
+   Account screen as a unit when needed, so the two boxes here just
+   flow naturally instead of each bounding/scrolling itself. The extra
+   bottom padding on the screen (rather than on the second box itself)
+   keeps some breathing room below the last button and .content's own
+   bottom edge, matching the visual weight of .content's own top
+   padding. */
+#screen-account .section-box {
+  max-height: none;
+  overflow-y: visible;
+}
+#screen-account { padding-bottom: 32px; }
+
+/* Settings has the exact same shape as Account above -- two
+   .section-box panels stacked directly in one <section> (Background &
+   autostart, then Notifications) -- and the same double-scrollbar bug
+   it: each box independently scrolling on top of .content's own outer
+   scrollbar. Same fix, same reasoning. */
+#screen-settings .section-box {
+  max-height: none;
+  overflow-y: visible;
+}
+#screen-settings { padding-bottom: 32px; }
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--label-fg);
+  margin-bottom: 10px;
+  margin-top: 22px;
+}
+label:first-of-type { margin-top: 0; }
+/* Small colored tick before every field label -- ties each field back
+   to its section's color (same variable everything else in this
+   section already picks up) without needing the label text itself to
+   be tinted, which would hurt legibility at this size/weight. Doubles
+   as a lightweight "this is a label, not body text" visual cue. */
+label::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--section-accent);
+  flex-shrink: 0;
+}
+/* Group-heading labels (picker-header, "above a radio/checkbox group")
+   already get their own distinct uppercase/colored treatment
+   elsewhere and don't need this same small-dot prefix repeated on top
+   of it -- it would just compete with their own left edge. */
+.picker-header label::before,
+.field-block > label:has(+ .radio-row)::before,
+.field-block > label:has(+ .checkbox-row)::before,
+.checkbox-row::before,
+.radio-row::before {
+  display: none;
+}
+
+input[type="text"], input[type="number"], input[type="password"] {
+  width: 100%;
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 14px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  outline: none;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+input[type="text"]:focus, input[type="number"]:focus, input[type="password"]:focus {
+  border-color: var(--section-accent);
+  background: var(--panel);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 18%, transparent);
+}
+input[type="text"]::placeholder, input[type="number"]::placeholder, input[type="password"]::placeholder {
+  color: var(--muted);
+  opacity: 0.75;
+}
+/* Hides Edge/IE's own built-in reveal-password icon -- Chromium-based
+   WebView2 still recognizes this pseudo-element for compatibility.
+   Without this, the native icon and this app's own custom toggle (see
+   .password-field-wrap below) could show up stacked on top of each
+   other. */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
+/* -- Password field with a custom, always-visible show/hide toggle ------- */
+/* Deliberately NOT relying on any browser's native reveal-icon
+   behavior -- besides being unstylable to match this app's theme, at
+   least one Chromium-based webview build only shows/hides that native
+   icon depending on focus state, which is exactly the "the eye icon
+   keeps disappearing" bug this replaces. This toggle is always visible
+   regardless of focus, and is a real button (not a pseudo-element), so
+   its behavior doesn't depend on the specific webview engine at all. */
+.password-field-wrap {
+  position: relative;
+}
+.password-field-wrap input[type="password"],
+.password-field-wrap input[type="text"] {
+  padding-right: 42px;
+}
+.password-toggle-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: 5px;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.password-toggle-btn:hover {
+  color: var(--fg);
+  background: var(--panel-raised);
+}
+.password-toggle-btn svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.password-toggle-btn .icon-eye-off { display: none; }
+.password-toggle-btn.showing .icon-eye { display: none; }
+.password-toggle-btn.showing .icon-eye-off { display: block; }
+/* Clearly distinct from an editable field, not just a slightly dimmer
+   version of one -- dashed border (a well-understood "not an entry
+   field" visual convention), no inset shadow (nothing to type into,
+   so no need for the depth cue that signals "this is a slot"), and a
+   default (not text) cursor so hovering it doesn't suggest you can
+   click in and type. Text stays natively selectable/copyable -- this
+   is about *looking* uneditable, not disabling the field. */
+input.readonly {
+  color: var(--muted);
+  background: var(--panel-raised);
+  border-style: dashed;
+  border-color: var(--border-bright);
+  box-shadow: none;
+  cursor: default;
+}
+input.readonly:focus {
+  border-color: var(--border-bright);
+  box-shadow: none;
+}
+input.narrow { width: 110px; }
+
+input:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* -- Custom-styled dropdowns (replaces the browser's inconsistent
+   native arrow/chrome with one that actually matches this theme) ---- */
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  width: 100%;
+  background-color: var(--panel-raised);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238892a8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 11px 7px;
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 13.5px;
+  padding: 11px 36px 11px 14px;
+  border-radius: 10px;
+  outline: none;
+  cursor: pointer;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+select:hover:not(:disabled) { border-color: var(--border-bright); }
+select:focus {
+  border-color: var(--section-accent);
+  background-color: var(--panel);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 18%, transparent);
+}
+
+/* Modern, on-brand form controls: native checkboxes/radios tinted to
+   the active section's accent (so a checked box reads in the same
+   color family as the rest of that section) and given a slightly
+   larger, comfortable hit target -- one rule, every checkbox/radio in
+   the app, instead of per-screen overrides. */
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--section-accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--section-accent);
+  outline-offset: 2px;
+}
+select:disabled { opacity: 0.5; cursor: default; }
+select option {
+  background: var(--panel-raised);
+  color: var(--fg);
+}
+
+/* The insert-position dropdown gets a little more visual weight than
+   an ordinary select -- it's the one control that decides where in
+   the whole task the next special action lands, worth standing out a
+   touch more than an incidental setting like AM/PM. It's also a
+   *custom* dropdown, not a native <select> (see the HTML) -- a native
+   select's open list is OS-rendered, and CSS (scrollbar included)
+   can't reliably reach into that; this trigger+list pair is fully
+   themable instead, right down to its own scrollbar. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.custom-select { position: relative; }
+
+.custom-select-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background-color: var(--panel);
+  border: 1px solid var(--border-bright);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 12px 14px;
+  border-radius: 7px;
+  outline: none;
+  cursor: pointer;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.custom-select-trigger::after {
+  content: "";
+  width: 10px;
+  height: 6px;
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235c7188' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 10px 6px;
+  transition: transform 0.15s ease;
+}
+.custom-select-trigger:hover { border-color: var(--section-accent-dim); }
+.custom-select-trigger:focus {
+  border-color: var(--section-accent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3),
+              0 0 0 3px color-mix(in srgb, var(--section-accent) 15%, transparent);
+}
+.custom-select.open .custom-select-trigger {
+  border-color: var(--section-accent);
+}
+.custom-select.open .custom-select-trigger::after { transform: rotate(180deg); }
+
+.custom-select-list {
+  /* Fixed, not absolute -- escapes any scrollable ancestor's clipping
+     (e.g. Edit Task's tall, scrollable .section-box: an
+     absolutely-positioned dropdown list still gets visually cut off
+     by an ancestor's overflow:auto/hidden, even though it's "on top"
+     z-index-wise, whenever the trigger sits close enough to that
+     ancestor's own clipped edge -- exactly what made this dropdown
+     intermittently unusable, worse the more steps/content pushed the
+     trigger further down). position:fixed's containing block is the
+     viewport, so left/top/width are computed and set inline by
+     app.js at open time from the trigger's actual on-screen rect
+     (see openSpecialActionPositionList) rather than via any CSS
+     "below my relative parent" rule, which position:fixed can't
+     express on its own. */
+  position: fixed;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: 8px;
+  box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.65),
+              0 0 0 1px color-mix(in srgb, var(--section-accent) 15%, transparent);
+  padding: 4px;
+  /* Above .content's own scrollbar and every section's own z-index
+     40 elements (this list itself used to be one of those, back when
+     it was position:absolute and confined to its own stacking
+     context) -- now that it genuinely floats above the whole page,
+     it needs to out-rank everything else on the page, not just its
+     old siblings. */
+  z-index: 400;
+}
+.custom-select-list::-webkit-scrollbar { width: 8px; }
+.custom-select-list::-webkit-scrollbar-track { background: transparent; }
+.custom-select-list::-webkit-scrollbar-thumb {
+  background: var(--section-accent-dim);
+  border-radius: 4px;
+}
+.custom-select-list::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+/* Live filter box at the top of the "Insert position" dropdown (see
+   app.js's own filterSpecialActionPositionList) -- same idea as the
+   special-action catalog's own #special-action-search just below,
+   applied here too so a task with many steps doesn't force scrolling
+   through every single "After step N" option just to find one: type
+   a step number (or any part of the option's own text) and only
+   matching options stay visible. Sticky, not just the list's first
+   child -- this floating list scrolls internally (max-height: 220px),
+   and the search box should stay pinned in view at the top of it
+   rather than scrolling out of sight along with the options. */
+.custom-select-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  box-shadow: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.custom-select-search::placeholder { color: var(--muted); opacity: 0.75; }
+.custom-select-search:focus {
+  outline: none;
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--section-accent) 45%, transparent);
+}
+
+.custom-select-option {
+  padding: 9px 11px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--fg);
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.custom-select-option:hover {
+  background: color-mix(in srgb, var(--section-accent) 14%, transparent);
+}
+.custom-select-option.selected {
+  background: color-mix(in srgb, var(--section-accent) 22%, transparent);
+  color: var(--section-accent-bright);
+  font-weight: 700;
+}
+
+.hint-inline {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 11px;
+}
+
+/* -- Live password/username requirement checklists ------------------------
+   Auth Setup (first-run registration) and the Account section's Change
+   Password box both show these under the relevant field, updating live
+   as someone types (see app.js's renderRequirementChecklist and its
+   callers) -- never on the Login form or the Change Username box, which
+   don't create a new credential. Deliberately reuses .hint-inline's own
+   size/weight/muted-color language rather than inventing a new visual
+   register: this is the same "small inline hint" family, just per-item
+   and stateful. */
+.password-requirements {
+  list-style: none;
+  margin: 6px 0 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.password-requirements li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.req-icon {
+  display: inline-block;
+  width: 1.1em;
+  flex: 0 0 auto;
+  text-align: center;
+  font-family: var(--mono);
+}
+/* Pending (nothing typed yet) and actively-unmet (typed, but this rule
+   still fails) both read as "not met" -- same muted color and hollow
+   marker either way, since the difference isn't worth a third visual
+   register; only "met" gets its own look. */
+.password-requirements li .req-icon::before { content: "\25CB"; } /* hollow circle, unmet/pending */
+.password-requirements li.req-met .req-icon::before { content: "\2713"; } /* checkmark, met */
+.password-requirements li.req-met {
+  color: var(--success-bright);
+}
+.password-requirements li.req-met .req-icon {
+  color: var(--success);
+}
+
+/* -- ffmpeg auto-download progress bar (Record section) ------------------- */
+
+.ffmpeg-download-block { margin: 14px 0; }
+.ffmpeg-progress-track {
+  width: 100%;
+  height: 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+.ffmpeg-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--section-accent-dim), var(--section-accent));
+  border-radius: 4px 0 0 4px;
+  transition: width 0.2s ease;
+}
+.ffmpeg-progress-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* -- HH:MM:SS + AM/PM time-of-day picker (start/stop scheduling) ---------- */
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+/* The DD-MM-YYYY row under Schedule's own "On a specific date" radio
+   (recurrence end date) -- sits directly below a .radio-row, which
+   has margin-bottom: 0 by design (radio options themselves stay
+   tight to each other), so without its own top margin this row was
+   flush against the radio label above it with no breathing room at
+   all. */
+.schedule-end-date-row {
+  margin-top: 10px;
+}
+
+.time-input {
+  width: 52px;
+  text-align: center;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 14px;
+  padding: 10px 4px;
+  border-radius: 6px;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  /* Hide the number spinner arrows -- this is a clock-time digit, not
+     a quantity anyone scrolls through. */
+  -moz-appearance: textfield;
+}
+.time-input::-webkit-outer-spin-button,
+.time-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.time-input:focus {
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 15%, transparent);
+}
+
+.time-sep {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* Schedule's own recurrence picker: weekday checkboxes laid out in a
+   single horizontal row (Mon..Sun) rather than stacked one-per-line
+   the way an ordinary vertical .checkbox-row list reads -- seven
+   short day-abbreviation labels read far more naturally side by side,
+   the same "Day to start on" DD-MM-YYYY fields already sit in one
+   row rather than stacked. */
+.weekday-checkbox-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.weekday-checkbox-row .checkbox-row {
+  margin-bottom: 0;
+  width: auto;
+}
+/* The small "after N time(s)" number field embedded inline within its
+   own radio-row label (Ends -> After N times) -- narrower than the
+   general .time-input default and vertically nudged to actually sit
+   on the same text baseline as the radio label surrounding it,
+   rather than looking like a separate field-block of its own. */
+.schedule-inline-input {
+  width: 48px;
+  margin: 0 4px;
+  vertical-align: middle;
+}
+
+/* Compact AM/PM dropdown -- a single select, not two radio labels, so
+   the whole HH : MM : SS : AM/PM row stays one tight line instead of
+   the AM/PM choice needing noticeably more horizontal room than the
+   three digit fields next to it. */
+/* Compact AM/PM dropdown -- a single select, not two radio labels, so
+   the whole HH : MM : SS : AM/PM row stays one tight line instead of
+   the AM/PM choice needing noticeably more horizontal room than the
+   three digit fields next to it. Base `select` styling above already
+   covers color/arrow/focus; this only needs to override size/width
+   for its compact spot in that row. */
+.ampm-select {
+  width: auto;
+  margin-left: 4px;
+  padding: 10px 28px 10px 10px;
+  font-size: 13px;
+}
+
+/* -- Day/Month/Year scheduling fields (Play section) ----------------------
+   Same row/input/separator styling as the HH:MM:SS clock fields above
+   (.time-row/.time-input/.time-sep), just with the two extra widths
+   this particular row needs: a year is 4 digits (too narrow at
+   .time-input's 52px), and the day-name field needs to comfortably
+   fit "Wednesday" without truncating, in a font that's already fairly
+   wide (monospace). */
+.date-input-year { width: 68px; }
+.day-name-input {
+  width: 112px;
+  text-align: left;
+  cursor: default;
+  /* Same visual language as every other read-only, computed-not-typed
+     field in this app (e.g. Edit Task's Name-of-Task display) --
+     dimmer text signals "this fills itself in" before anyone even
+     reads the label, the same way a native disabled control would,
+     without actually disabling it (disabled fields don't reliably
+     read their value back via screen readers or automated tooling
+     the way a merely-readonly one does). */
+  color: var(--muted);
+}
+
+/* .field-error's boxed styling lives with .toast-success/.toast-info
+   below -- all three share one message-box system. See that block's
+   own comment. */
+
+.btn-row {
+  display: flex;
+  gap: 14px;
+  margin: 22px 0 6px 0;
+}
+.btn-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+.btn {
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-family: var(--ui-sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+  color: #06121c;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, filter 0.15s ease,
+              opacity 0.15s ease;
+}
+.btn:disabled {
+  cursor: default;
+  filter: grayscale(0.6) brightness(0.6);
+  opacity: 0.55;
+  box-shadow: none !important;
+  transform: none !important;
+}
+.btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+.btn:not(:disabled):active { transform: translateY(0); filter: brightness(0.95); }
+
+.btn-success {
+  background: linear-gradient(180deg, var(--success-bright), var(--success));
+  color: #06231a;
+}
+.btn-success:not(:disabled):hover {
+  box-shadow: 0 0 0 1px var(--success-bright), 0 6px 22px -6px rgba(52, 227, 154, 0.55);
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, var(--danger-bright), var(--danger));
+  color: #2a0710;
+}
+.btn-danger:not(:disabled):hover {
+  box-shadow: 0 0 0 1px var(--danger-bright), 0 6px 22px -6px rgba(255, 77, 106, 0.6);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, var(--section-accent-bright), var(--section-accent));
+  color: #051826;
+}
+.btn-primary:not(:disabled):hover {
+  box-shadow: 0 0 0 1px var(--section-accent-bright), 0 6px 22px -6px color-mix(in srgb, var(--section-accent) 55%, transparent);
+}
+
+/* Full-size neutral button -- for actions that abandon/discard rather
+   than complete or start something (Cancel), so it reads as a third,
+   deliberately calmer option next to the green "go" and red "stop"
+   buttons it usually sits alongside, without the deprioritized small
+   sizing of .btn-ghost (used for compact secondary actions like COPY,
+   Delete Tasks, or the reorder Save button). */
+.btn-neutral {
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  color: var(--fg);
+}
+.btn-neutral:not(:disabled):hover {
+  box-shadow: 0 0 0 1px var(--border-bright);
+  border-color: var(--section-accent);
+  color: var(--section-accent-bright);
+}
+
+.btn-ghost {
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  color: var(--fg);
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 12px;
+  width: auto;
+}
+.btn-ghost:not(:disabled):hover { border-color: var(--section-accent); color: var(--section-accent-bright); }
+
+.hint {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.3px;
+  margin-top: 8px;
+}
+
+.countdown {
+  text-align: center;
+  font-size: 46px;
+  font-weight: 800;
+  color: var(--section-accent-bright);
+  margin-top: 16px;
+  text-shadow: 0 0 24px color-mix(in srgb, var(--section-accent) 55%, transparent);
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.9);
+  transition: height 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+}
+.countdown.showing {
+  height: 62px;
+  opacity: 1;
+  transform: scale(1);
+}
+.countdown.tick {
+  animation: countdown-pulse 0.32s ease;
+}
+@keyframes countdown-pulse {
+  0%   { transform: scale(1.22); text-shadow: 0 0 34px color-mix(in srgb, var(--section-accent) 90%, transparent); }
+  100% { transform: scale(1);    text-shadow: 0 0 24px color-mix(in srgb, var(--section-accent) 55%, transparent); }
+}
+
+.status-text {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 10px;
+  line-height: 1.5;
+  min-height: 0;
+}
+
+/* Gives the Cancel button its own breathing room below the status
+   text above it (".status-text" has no margin-bottom of its own,
+   since most other places it's used are already followed by
+   something with its own top margin) -- reuses .btn-col's existing
+   stacked-and-centered layout (button + hint underneath) even though
+   this one sits outside a .btn-row, which .btn-col's own flex:1 is a
+   harmless no-op for outside a flex container. */
+.special-action-recording-cancel-col {
+  margin-top: 14px;
+}
+
+/* .success-text is gone -- the four "Loaded: X" banners that used it
+   (Play/Describe/Queue/Edit) now use .toast-success like every other
+   success confirmation in the app, for the same boxed treatment. */
+
+.muted-note {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-top: 10px;
+}
+
+/* "Learn more" links pointing at the documentation window (see
+   app.js's own delegated click handler and webui_app.py's own
+   open_doc_window) -- used throughout trimmed-down muted-note text in
+   place of the long inline explanation that used to be there. */
+.doc-link {
+  color: var(--section-accent, var(--accent));
+  cursor: pointer;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.doc-link:hover {
+  color: var(--section-accent-bright, var(--accent-bright));
+  text-decoration: underline;
+}
+
+.field-block { margin-bottom: 22px; }
+
+.summary-line {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin: 14px 0 8px 0;
+}
+.summary-line strong { color: var(--section-accent-bright); }
+
+.actions-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.actions-header span { font-size: 13px; color: var(--fg); }
+
+.actions-header-controls { display: flex; align-items: center; gap: 8px; }
+
+/* Recorded Actions filter dropdown (Describe screen) -- same floating-
+   panel technique as .custom-select-list (see that rule's own long
+   comment for the full reasoning): reparented to <body> and
+   position:fixed with coordinates computed by app.js at open time,
+   specifically so it can never get visually clipped by .section-box's
+   own overflow-y:auto the way a plain position:absolute panel would
+   whenever the trigger sits close to that ancestor's clipped edge. */
+.action-filter-wrap { position: relative; }
+
+#describe-filter-btn.open { border-color: var(--section-accent); color: var(--section-accent-bright); }
+
+.filter-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 6px;
+  border-radius: 999px;
+  background: var(--section-accent);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.action-filter-panel {
+  position: fixed;
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: 8px;
+  box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.65),
+              0 0 0 1px color-mix(in srgb, var(--section-accent) 15%, transparent);
+  padding: 10px 12px;
+  overflow-y: auto;
+  /* Same reasoning as .custom-select-list's own z-index: needs to
+     out-rank the whole page, not just its old siblings, now that it's
+     a genuine <body> child rather than confined to Describe's own
+     stacking context. */
+  z-index: 400;
+}
+.action-filter-panel::-webkit-scrollbar { width: 8px; }
+.action-filter-panel::-webkit-scrollbar-track { background: transparent; }
+.action-filter-panel::-webkit-scrollbar-thumb {
+  background: var(--section-accent-dim);
+  border-radius: 4px;
+}
+.action-filter-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.action-filter-panel-quick-links { display: flex; gap: 10px; }
+.action-filter-panel-quick-links a {
+  color: var(--section-accent-bright);
+  text-decoration: none;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.action-filter-panel-quick-links a:hover { text-decoration: underline; }
+#describe-filter-checkboxes .checkbox-row { margin-bottom: 4px; }
+#describe-filter-checkboxes .checkbox-row:last-child { margin-bottom: 0; }
+
+.actions-box {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  max-height: max(140px, min(400px, calc(100vh - 420px)));
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.actions-box::-webkit-scrollbar { width: 8px; }
+.actions-box::-webkit-scrollbar-track { background: transparent; }
+.actions-box::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.actions-box::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+/* -- Describe: per-action clickable start-timestamps ---------------------- */
+
+.actions-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 2px 0;
+}
+.actions-line-text { flex: 1; }
+.actions-line.wait-line .actions-line-text { color: var(--muted); font-style: italic; }
+.actions-timestamp-link {
+  flex-shrink: 0;
+  display: inline-block;
+  color: var(--section-accent);
+  cursor: pointer;
+  text-decoration: none;
+  font-family: var(--mono);
+  font-size: 11px;
+  white-space: nowrap;
+  border: 1px solid var(--section-accent-dim);
+  border-radius: 4px;
+  padding: 1px 6px;
+  transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.actions-timestamp-link:hover {
+  color: var(--section-accent-bright);
+  border-color: var(--section-accent);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* -- Play section: live per-action progress panel ------------------------- */
+
+.action-progress-count {
+  color: var(--success-bright);
+  font-weight: 700;
+  font-size: 15px;
+  margin: 4px 0 8px 0;
+}
+
+.action-progress-box {
+  max-height: max(180px, min(340px, calc(100vh - 560px)));
+  white-space: normal;
+  padding: 8px 10px;
+}
+
+.action-progress-line {
+  padding: 3px 4px;
+  border-radius: 4px;
+  transition: color 0.15s ease, background 0.15s ease;
+  color: var(--danger-bright);
+}
+.action-progress-line.done {
+  color: var(--success-bright);
+}
+.action-progress-line.current {
+  background: color-mix(in srgb, var(--section-accent) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--section-accent);
+}
+
+/* -- Screen IR step outcome badge, appended inline to its own action-
+   progress-line above (see app.js's own renderActionProgress) -- shows
+   which of a step's two action lists actually ran this play. Colored
+   independently of the line's own done/current state (font-weight,
+   not the line's base color) so it stays legible/visible regardless
+   of which of those two states the line is currently in. */
+.ir-outcome-badge { font-weight: bold; }
+.ir-outcome-badge.ir-found { color: var(--success); }
+.ir-outcome-badge.ir-fallback { color: var(--warn, #ffb454); }
+
+.hidden { display: none !important; }
+
+/* -- Unified message-box system: success / error / info feedback ---------
+   One shared box shape, color-only variants, used for every action's
+   result throughout the app -- a save, a delete, a validation
+   problem, or just useful context. Deliberately generous vertical
+   margin: a message sitting flush against the button that triggered
+   it, the next field down, or the screen's own edge reads as
+   crowded/glued-on rather than as its own distinct, readable result.
+   Existing markup already uses .field-error (errors) and
+   .toast-success (transient success confirmations) throughout the
+   app; both get this same boxed treatment directly, rather than
+   requiring every one of those ~25+ elements to be individually
+   re-classed. .toast-info is the new addition for informational
+   messages -- same shape, amber/yellow outline instead of red or
+   green. */
+.field-error, .toast-success, .toast-info {
+  font-size: 12.5px;
+  line-height: 1.5;
+  margin: 14px 0;
+  padding: 10px 14px;
+  border-radius: 7px;
+  border: 1px solid;
+  animation: toast-in 0.2s ease;
+}
+.field-error:empty, .toast-success:empty, .toast-info:empty { display: none; }
+/* Only .field-error/.toast-success previously needed this -- both
+   were always explicitly hidden/shown via a "hidden" class (see
+   showToast()), never left in the DOM empty-but-visible. The
+   "Loaded: X" banners across Play/Describe/Queue/Edit are the
+   exception: they're plain always-present elements whose own text
+   (present or "") is the only thing deciding whether anything shows,
+   so an empty one needs to collapse on its own rather than rendering
+   as an empty bordered box with nothing but padding inside it. */
+/* A message box is usually the last (or only) thing in its
+   field-block, right above the next field-block's own top margin --
+   without collapsing its own bottom margin to zero there, the gap
+   before the next label doubles up and reads as an oversized dead
+   zone rather than intentional breathing room. Top margin is kept
+   (even as the first child right under a button) since that's exactly
+   the "don't feel glued to the button above" spacing this system
+   exists for. */
+.field-block > .field-error:last-child,
+.field-block > .toast-success:last-child,
+.field-block > .toast-info:last-child { margin-bottom: 0; }
+
+.field-error {
+  color: var(--danger-bright);
+  background: rgba(255, 77, 106, 0.08);
+  border-color: rgba(255, 77, 106, 0.35);
+}
+.toast-success {
+  color: var(--success-bright);
+  background: rgba(52, 227, 154, 0.08);
+  border-color: rgba(52, 227, 154, 0.35);
+}
+.toast-info {
+  color: var(--info-bright);
+  background: rgba(255, 180, 84, 0.08);
+  border-color: rgba(255, 180, 84, 0.4);
+}
+.schedule-reboot-note { margin-top: 0; }
+.nav-link-inline {
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Bulleted alternatives list inside a .toast-info box (see the Record
+   section's own scroll-alternatives message, and Edit Task's matching
+   disclosure) -- indented, tighter line spacing than the surrounding
+   prose since each item is short, and no extra top margin on the
+   first item so the list sits close to the sentence introducing it. */
+.toast-info-list {
+  margin: 8px 0 0 0;
+  padding-left: 20px;
+}
+.toast-info-list li {
+  margin-bottom: 6px;
+  line-height: 1.45;
+}
+.toast-info-list li:last-child { margin-bottom: 0; }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* Floating toast notifications -- see app.js's own showFloatingToast.
+   A separate, additive system from the inline .toast-success/
+   .toast-info/.field-error boxes above: those live inside a specific
+   section and are only visible while looking at that exact screen;
+   these float above the whole app and stay visible across a section
+   switch, for messages worth seeing regardless of what's currently on
+   screen (see showFloatingToast's own docstring for exactly which
+   messages qualify). Deliberately reuses the exact same color
+   language as the inline toasts above (--success/--danger/--info)
+   rather than a separate palette, so this reads as the same app, not
+   a bolted-on notification library. */
+#floating-toast-container {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2000; /* above every other floating layer in the app (.custom-select-list/.action-filter-panel sit at 400) */
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  pointer-events: none; /* clicks pass through the empty space between/around toasts */
+}
+
+.floating-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 14px 30px -8px rgba(0, 0, 0, 0.65);
+  background: var(--panel-raised);
+  animation: floating-toast-in 0.2s ease-out;
+}
+.floating-toast.leaving { animation: floating-toast-out 0.18s ease-in forwards; }
+
+@keyframes floating-toast-in {
+  from { opacity: 0; transform: translateX(24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes floating-toast-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(24px); }
+}
+
+.floating-toast-success {
+  color: var(--success-bright);
+  border-color: rgba(52, 227, 154, 0.4);
+  background: color-mix(in srgb, var(--success) 10%, var(--panel-raised));
+}
+.floating-toast-error {
+  color: var(--danger-bright);
+  border-color: rgba(255, 77, 106, 0.45);
+  background: color-mix(in srgb, var(--danger) 10%, var(--panel-raised));
+}
+.floating-toast-info {
+  color: var(--info-bright);
+  border-color: rgba(255, 180, 84, 0.45);
+  background: color-mix(in srgb, var(--info) 10%, var(--panel-raised));
+}
+
+.floating-toast-message { flex: 1; word-break: break-word; }
+
+.floating-toast-close {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+  margin-top: 1px;
+}
+.floating-toast-close:hover { opacity: 1; }
+
+.save-to-queue-col { margin-top: 10px; align-items: stretch; }
+.save-to-queue-col .btn { width: 100%; }
+
+.preview-btn-col { margin-top: 12px; align-items: stretch; }
+.preview-btn-col .btn { width: 100%; }
+
+.save-queue-block { margin-top: 16px; }
+.save-queue-col { margin-top: 8px; align-items: stretch; }
+.save-queue-col .btn { width: 100%; }
+
+/* Play section: the click-delay/speed/focus-check controls that tune
+   how Play, Queue, and Preview all replay a task -- see
+   playback_settings.py. Sits above the task picker's empty/loaded
+   states so it's reachable whether or not a task happens to be
+   loaded right now, visually set apart with its own subtle panel
+   background (same --panel treatment .sub-options already uses for
+   Record's own nested settings) rather than just another bare
+   .field-block, so it doesn't get lost between the task picker above
+   it and the loaded-task form below it. */
+.playback-tuning-block {
+  padding: 14px 16px 4px 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.playback-tuning-block .muted-note { margin-top: 4px; margin-bottom: 4px; }
+.playback-settings-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  margin-bottom: 14px;
+}
+
+/* -- Spacing below a picker's field-block, before whatever follows ------- */
+
+/* The picker's own field-block already gets margin-bottom from
+   .field-block; this just adds a bit more so the error/toast/next
+   field below it (e.g. "Change task order" in Queue, "Name of Task" in
+   Edit Task, or the loaded-task fields in Play) doesn't feel flush
+   against the picker itself. */
+#play-select-error, #describe-select-error, #edit-select-error, #load-queue-error {
+  margin-bottom: 10px;
+}
+#queue-name-block { margin-top: 4px; }
+
+/* -- Picker (Play / Describe / Edit Task / Queue): pick a task or queue ---- */
+
+.picker-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+/* Breathing room below a group heading like "Insert a special action"
+   before whatever it introduces (a nested field-block, most commonly)
+   -- without this, the heading's own margin-bottom: 0 (it needs that
+   to sit snug under the section title above it) left nothing at all
+   between it and the very next label. */
+.picker-header + .field-block { margin-top: 16px; }
+/* Screen Recording's own intro paragraph (explaining where these
+   recordings come from) sits directly above its picker-header
+   ("Recordings" + the Name/Date sort buttons) with nothing else in
+   between -- a layout no other section actually has (every other
+   .muted-note either follows a field it's describing, or is itself
+   the last/only thing in its group), so the usual spacing this app's
+   other muted-note/picker-header pairs already get some other way
+   never applied here, leaving the paragraph and the picker header
+   sitting flush against each other. */
+#screen-screen-recording .muted-note + .picker-header { margin-top: 20px; }
+/* Same 20px breathing room above a new group heading (a special-
+   action catalog "Insert a wait" / "Conditional logic (IF / ELSE IF /
+   ELSE)" / "Loops (REPEAT)" / "Insert an Image Recognition (Screen
+   IR) step" heading, in Edit Task) when it follows a button or a
+   hidden status block rather than a .muted-note -- previously four
+   near-identical inline style="margin-top: 20px;" attributes in
+   index.html, one per heading, now a single shared class so the same
+   rhythm stays easy to keep consistent from here on. */
+.picker-header-spaced { margin-top: 20px; }
+/* Subtitle styling: uppercase + letter-spaced + section-colored, so a
+   group heading like "Recorded tasks" or "Saved queues" reads clearly
+   as a step below the section title but a step above a plain field
+   label ("Name of Task") -- those stay the quieter default label
+   style below, on purpose, so this tier doesn't blend into either
+   neighbor. */
+.picker-header label {
+  margin-bottom: 0;
+  margin-top: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--section-accent-bright);
+}
+
+/* Same subtitle treatment, applied structurally: any label that's
+   immediately followed by a group of radio/checkbox options (e.g.
+   "Audio" above the internal/mic/both/none choices, "Area to capture"
+   above Full screen/Select a region) is a group heading, not a
+   single-field label, and reads better styled like one. */
+.field-block > label:has(+ .radio-row),
+.field-block > label:has(+ .checkbox-row) {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--section-accent-bright);
+}
+
+.sort-controls {
+  display: flex;
+  gap: 4px;
+}
+.sort-btn {
+  font: inherit;
+  font-size: 11px;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--border);
+  padding: 3px 9px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+.sort-btn:hover { color: var(--fg); border-color: var(--border-bright); }
+.sort-btn.active { color: var(--section-accent-bright); border-color: var(--section-accent-dim); }
+
+.task-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 4px;
+  transition: opacity 0.12s ease;
+}
+.task-picker.locked {
+  pointer-events: none;
+  opacity: 0.5;
+}
+.task-picker::-webkit-scrollbar { width: 8px; }
+.task-picker::-webkit-scrollbar-track { background: transparent; }
+.task-picker::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.task-picker::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+.task-picker-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.task-picker-item:hover { border-color: var(--border-bright); }
+/* "Selected" here means "this is the one item currently loaded into a
+   single-item form/viewer below the picker" (Screen Recording's own
+   loaded-preview row; Task Hotkeys' loaded-into-the-assignment-form
+   row) -- a different concept from the .checked class further down,
+   which marks items ticked for a *bulk* action and can legitimately
+   be true on several rows at once, including a row that's also
+   .selected. Previously .selected and .checked resolved to the exact
+   same border-color/background pair, so a row that was both looked
+   identical to a row that was only checked -- the "this one's loaded"
+   signal silently vanished the moment its checkbox was also ticked.
+   The left accent bar below (the same border-left-stripe language
+   .nav-item.active already uses for "this is the current one") is
+   unique to .selected, so the loaded row stays visually identifiable
+   regardless of its checked state. */
+.task-picker-item.selected {
+  border-color: var(--section-accent);
+  background: var(--panel-raised);
+  box-shadow: inset 3px 0 0 var(--section-accent);
+}
+.task-picker-item-number {
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
+  min-width: 1.6em;
+}
+.task-picker-item-name {
+  flex: 1;
+  color: var(--fg);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task-picker-item-date {
+  color: var(--muted);
+  font-size: 11px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* -- Screen Recording section: per-recording detail line -------------------
+   Sits on its own line under a recording's name/date row (flex-basis:
+   100% forces the wrap inside .task-picker-item's own flex row) --
+   frame rate / audio / duration mode / file size, whichever of those
+   are known for that particular recording (see item 5's own "display
+   all the details" requirement). */
+.task-picker-item-details {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 10.5px;
+  padding-left: calc(1.6em + 10px + 22px);
+}
+
+/* Task/queue priority tag -- one small color-coded badge per tier,
+   shown wherever a task or queue is listed (see app.js's own
+   createPriorityTag). Colors are deliberately NOT tied to any single
+   section's own --section-accent (Record's orange, Schedule's own,
+   etc.) -- priority needs to read the same way regardless of which
+   screen happens to be showing it, the same "consistent meaning
+   everywhere" reasoning status badges elsewhere in this app (the
+   Schedule table's own running/paused/expired labels) already
+   follow. Extreme=red (urgent/attention), High=orange, Medium=yellow,
+   Low=a plain muted tone -- a familiar traffic-light-style ramp
+   rather than four arbitrary colors. */
+.priority-tag {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+.priority-tag-extreme {
+  color: #ff6b6b;
+  background: color-mix(in srgb, #ff6b6b 14%, transparent);
+  border-color: color-mix(in srgb, #ff6b6b 35%, transparent);
+}
+.priority-tag-high {
+  color: #ffa94d;
+  background: color-mix(in srgb, #ffa94d 14%, transparent);
+  border-color: color-mix(in srgb, #ffa94d 35%, transparent);
+}
+.priority-tag-medium {
+  color: #ffd43b;
+  background: color-mix(in srgb, #ffd43b 14%, transparent);
+  border-color: color-mix(in srgb, #ffd43b 35%, transparent);
+}
+.priority-tag-low {
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  border-color: color-mix(in srgb, var(--muted) 25%, transparent);
+}
+
+/* Small companion indicator for a task that opted in to tier-2
+   preemption (see app.js's own createInterruptibleBadge) -- a single
+   lightning-bolt glyph, not a full text tag, since it's genuinely
+   secondary information most tasks won't have at all; a full-size tag
+   for something absent on most rows would be more visual noise than
+   the priority tag (which is always present) already accounts for. */
+.interruptible-badge {
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1;
+  color: #ffd43b;
+  cursor: default;
+}
+
+/* -- Search field (Play / Describe / Edit Task / Queue / Manage) --------- */
+/* One shared look for every "search a task/queue by name" field in the
+   app -- a magnifying-glass icon on the left, a clear ("x") button on
+   the right that only appears once there's something to clear, and
+   the same section-accent focus treatment inputs elsewhere already
+   use. Filtering itself is instant/client-side as the user types (see
+   app.js's picker search handling) -- no submit button, no round
+   trip, matching how the existing sort buttons already behave. */
+.picker-search-wrap {
+  position: relative;
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+}
+.picker-search-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+/* Selectors scoped as `.picker-search-wrap input.picker-search-input`
+   rather than the plain `.picker-search-input` class alone -- these
+   fields are real <input type="text"> elements, which also match the
+   app's generic `input[type="text"], input[type="number"]` rule
+   below. That generic rule's selector (element + attribute) has
+   *higher* CSS specificity than a single class selector, so it was
+   winning over this one regardless of source order and silently
+   collapsing padding-left back down to 13px -- nowhere near enough to
+   clear the icon, which is what was actually causing the icon to sit
+   on top of the placeholder/typed text. Nesting under
+   `.picker-search-wrap` (two classes + the element) outweighs the
+   generic rule's specificity outright, so these values are guaranteed
+   to win. */
+.picker-search-wrap input.picker-search-input {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 12.5px;
+  line-height: 1.3;
+  /* Generous gap between the icon and the text -- icon sits at
+     left:14px and is 16px wide (ending at 30px), so padding-left:48px
+     leaves a clear 18px of breathing room before the placeholder/typed
+     text starts, rather than the two visually touching or overlapping. */
+  padding: 10px 34px 10px 48px;
+  border-radius: 5px;
+  box-shadow: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.picker-search-wrap input.picker-search-input::placeholder { color: var(--muted); opacity: 0.75; }
+.picker-search-wrap input.picker-search-input:focus {
+  outline: none;
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--section-accent) 45%, transparent);
+}
+.picker-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.picker-search-clear:hover { color: var(--fg); background: var(--panel-raised); }
+.picker-search-clear.hidden { display: none; }
+
+/* -- Manage section: bulk-delete recorded tasks / saved queues ----------- */
+
+.manage-group {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 16px 18px 16px;
+  margin-bottom: 22px;
+  background: var(--panel);
+}
+.manage-group:last-child { margin-bottom: 4px; }
+.manage-group-title {
+  margin: 0 0 14px 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--section-accent-bright);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.manage-group-title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--section-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--section-accent) 70%, transparent);
+  flex-shrink: 0;
+}
+.manage-select-all-row {
+  margin: 16px 0 6px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* -- Schedule section: scheduled-items table ------------------------------ */
+
+.schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  margin-top: 4px;
+}
+.schedule-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border-bright);
+}
+.schedule-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.schedule-table-checkbox-col { width: 34px; }
+/* Task rows and queue rows get their own accent color, at a glance --
+   distinguishing "this is a single recorded task" from "this is a
+   whole saved queue" without needing to read the row closely. Reuses
+   this app's existing section-accent variables for each (Play's own
+   green for tasks, Queue's own violet for queues) rather than
+   inventing new colors, so the association reads consistently with
+   the rest of the app. */
+.schedule-table-row-task {
+  border-left: 3px solid var(--play-accent, var(--section-accent));
+}
+.schedule-table-row-queue {
+  border-left: 3px solid var(--queue-accent, var(--section-accent));
+}
+.schedule-table-row-task td:nth-child(3) { color: var(--play-accent-bright, var(--section-accent-bright)); }
+.schedule-table-row-queue td:nth-child(3) { color: var(--queue-accent-bright, var(--section-accent-bright)); }
+.schedule-table-kind-badge {
+  display: inline-block;
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.schedule-table-row-task .schedule-table-kind-badge {
+  color: var(--play-accent-bright, var(--section-accent-bright));
+  border: 1px solid var(--play-accent, var(--section-accent));
+}
+.schedule-table-row-queue .schedule-table-kind-badge {
+  color: var(--queue-accent-bright, var(--section-accent-bright));
+  border: 1px solid var(--queue-accent, var(--section-accent));
+}
+.schedule-table-status-running td { background: rgba(52, 227, 154, 0.05); }
+/* A paused row reads as visibly muted/inactive -- the same
+   "dimmed, not just labeled" convention .priority-tag-low and other
+   disabled-looking controls elsewhere already use, rather than
+   inventing new visual language just for this one status. */
+.schedule-table-status-paused td { opacity: 0.6; }
+.schedule-table-status-paused td:nth-child(3) { color: var(--muted) !important; }
+
+.schedule-paused-badge {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 1px 7px;
+  border-radius: 999px;
+  margin-left: 6px;
+  vertical-align: middle;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--muted) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+}
+
+/* Per-row Pause/Resume toggle in the Actions column -- same small
+   table-button footprint as .schedule-history-toggle-btn, colored
+   like the section's own pause/resume buttons elsewhere (neutral =
+   "click to pause", success = "click to resume", see
+   pause-resume-play-btn and friends). */
+.schedule-row-pause-btn {
+  font-size: 10.5px;
+  font-family: var(--ui-sans);
+  padding: 2px 10px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Run history: a compact "N runs ▼" toggle per row, expanding into a
+   small status-colored list -- reuses the same "last few times this
+   actually happened" idea the Queue screen's own expandable card
+   summaries already show, just as a table row here (see app.js's own
+   renderScheduleTable) since this table's columns are already fairly
+   dense. */
+.schedule-history-toggle-btn {
+  background: none;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-family: var(--ui-sans);
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.schedule-history-toggle-btn:hover {
+  border-color: var(--border-bright);
+  color: var(--fg);
+}
+.schedule-history-row td {
+  padding: 8px 12px;
+  background: var(--panel);
+}
+.schedule-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.schedule-history-entry {
+  font-size: 11.5px;
+  font-family: var(--mono);
+  padding-left: 14px;
+  position: relative;
+}
+.schedule-history-entry::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+.schedule-history-status-completed { color: var(--fg); }
+.schedule-history-status-completed::before { background: #34e39a; }
+.schedule-history-status-failed { color: var(--fg); }
+.schedule-history-status-failed::before { background: #ff6b6b; }
+.schedule-history-status-cancelled { color: var(--muted); }
+.schedule-history-status-cancelled::before { background: var(--muted); }
+
+/* -- Schedule section: vertical rhythm/grouping --------------------------
+   The section-box already gives every field-block a baseline 22px gap
+   (see .field-block), but Schedule packs in noticeably more distinct
+   *groups* of controls than any other screen (two whole pickers, a
+   summary pair, five scheduling fields, two buttons, then a table) --
+   without a bit more breathing room between those groups specifically,
+   it reads as one long uninterrupted list rather than a sequence of
+   clearly separate steps. */
+#screen-schedule .picker-header { margin-top: 6px; }
+#screen-schedule .checkbox-row { margin: 14px 0 10px 0; }
+#screen-schedule .task-picker { margin-bottom: 4px; }
+#screen-schedule .task-picker-empty, #screen-schedule .muted-note { margin: 6px 0 4px 0; }
+/* The second picker (Saved Queues) gets extra top clearance so it
+   reads as its own group, not a continuation of Recorded Tasks. */
+#screen-schedule .field-block + .field-block .picker-header { margin-top: 26px; }
+/* The two permanent selection-summary boxes sit right after both
+   pickers -- pulled a little further down and given a bit of extra
+   gap between the two of them, so they read as "here's the result of
+   what you just picked above" rather than crowding the second
+   picker's own last row. */
+#screen-schedule .toast-success#schedule-selected-tasks-summary { margin-top: 22px; }
+#screen-schedule .toast-success#schedule-selected-queues-summary { margin-top: 12px; margin-bottom: 24px; }
+/* "Number of times..." through "Time to stop at" -- the five actual
+   scheduling fields -- get a visible top margin on the very first one
+   only, marking a clean break from the selection summaries above; the
+   rest keep their normal .field-block rhythm between each other. */
+#screen-schedule #schedule-error:not(:empty) { margin-top: 4px; margin-bottom: 14px; }
+#screen-schedule .btn-row { margin-top: 28px; margin-bottom: 6px; }
+#screen-schedule .manage-group-title { margin-top: 34px; }
+#screen-schedule .schedule-table { margin-top: 10px; }
+
+/* -- Task Hotkeys: same "table directly against the next heading"
+   gap Schedule already had to fix for its own .schedule-table +
+   .manage-group-title sequence (see the two rules just above) --
+   here the table comes FIRST, so the 0px gap lands on the "Assign a
+   hotkey" heading right after it (.manage-group-title's own
+   margin-top: 0 exists so *it* sits snug under whatever intro text
+   precedes it, which left it touching the table's own bottom border
+   with nothing in between). Scoped to only the heading directly
+   after the table, via the adjacent-sibling selector, so the
+   "Hotkeys already in use" heading above the table -- already
+   correctly spaced off the muted-note before it -- is untouched. */
+#task-hotkeys-inuse-table + .manage-group-title { margin-top: 20px; }
+/* Same "don't feel glued to the control above" gap .field-error/
+   .toast-success already give for free when they have content (see
+   their own margin: 14px 0, right above .field-error's own comment
+   on this exact rationale) -- Reset selected's own error/toast slots
+   are empty in the common case (:empty -> display:none, contributing
+   no margin at all), which left the loaded task/queue's hotkey form
+   directly below touching the button with zero gap whenever nothing
+   was being reported. Giving the button itself that same 14px
+   bottom margin keeps an identical 14px gap in both the "error/toast
+   shown" and "nothing shown" cases, since sibling margins collapse
+   to the larger of the two rather than stacking. */
+#task-hotkeys-bulk-reset-btn { margin-bottom: 14px; }
+
+.manage-selected-count {
+  font-size: 12.5px;
+  color: var(--fg);
+}
+.manage-select-all-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  margin: 0;
+}
+.manage-select-all-row label::before { display: none; }
+.manage-select-all-row input[type="checkbox"] {
+  accent-color: var(--section-accent);
+  cursor: pointer;
+}
+.manage-selected-count {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.manage-picker {
+  max-height: 260px;
+  margin-bottom: 4px;
+}
+.manage-picker .task-picker-item {
+  cursor: pointer;
+}
+.manage-picker .task-picker-item.checked {
+  border-color: var(--section-accent);
+  background: var(--panel-raised);
+}
+.manage-picker .task-picker-item-checkbox {
+  accent-color: var(--section-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.manage-picker .task-picker-item-rename-btn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: color 0.12s ease, background 0.12s ease, border-color 0.12s ease;
+}
+.manage-picker .task-picker-item-rename-btn:hover {
+  color: var(--section-accent-bright);
+  background: var(--panel-raised);
+  border-color: var(--section-accent-dim);
+}
+.manage-picker .task-picker-item-rename-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.manage-delete-btn {
+  width: auto;
+  min-width: 220px;
+  margin-top: 14px;
+  padding: 10px 18px;
+}
+
+
+/* -- Queue section: reorder panel ----------------------------------------- */
+
+.reorder-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reorder-input {
+  width: 150px;
+  text-align: left;
+  padding: 10px 12px;
+}
+
+#reorder-save-btn, .queue-delete-btn {
+  margin-top: 14px;
+  margin-right: 10px;
+}
+
+.queue-delete-btn.armed {
+  background: linear-gradient(180deg, var(--danger-bright), var(--danger));
+  color: #2a0710;
+  border-color: transparent;
+}
+
+.queue-select-all-row {
+  margin: 18px 0 6px 0;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+.queue-select-all-row label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.queue-select-all-row input[type="checkbox"] {
+  accent-color: var(--section-accent);
+  cursor: pointer;
+}
+
+/* -- Queue section: scrollable list of task cards ------------------------- */
+
+.queue-list {
+  /* Tall enough to comfortably show at least 5 queue cards at once
+     (each collapsed card is roughly 80-90px including its own
+     margin-bottom) before scrolling kicks in, rather than cramming
+     the list down to 2-3 visible cards on an ordinary window size --
+     while still capping out on very tall screens and shrinking
+     gracefully on short ones via the viewport-relative calc(). */
+  max-height: max(460px, min(680px, calc(100vh - 420px)));
+  overflow-y: auto;
+  padding: 4px 4px 4px 0;
+  margin: 18px 0 22px 0;
+}
+.queue-list::-webkit-scrollbar { width: 8px; }
+.queue-list::-webkit-scrollbar-track { background: transparent; }
+.queue-list::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.queue-list::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+.queue-card {
+  border: 2px solid var(--danger);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 20px;
+  background: var(--panel);
+  transition: border-color 0.35s ease;
+}
+.queue-card:last-child { margin-bottom: 4px; }
+.queue-card.completed { border-color: var(--success); }
+.queue-card.skipped { border-color: var(--section-accent); border-style: dashed; }
+.queue-card.active-now {
+  box-shadow: 0 0 0 1px var(--section-accent), 0 0 18px -4px color-mix(in srgb, var(--section-accent) 50%, transparent);
+}
+
+.queue-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.queue-checkbox {
+  display: none;
+  accent-color: var(--section-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.queue-list.selecting .queue-checkbox { display: inline-block; }
+
+.queue-card-name {
+  flex: 1;
+  font-size: 13.5px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.queue-card-id {
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.queue-toggle-btn {
+  display: block;
+  margin: 10px auto 0 auto;
+  width: 30px;
+  height: 22px;
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: 5px;
+  color: var(--section-accent-bright);
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.queue-toggle-btn:hover { border-color: var(--section-accent); color: var(--section-accent-bright); }
+
+.queue-card-summary {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.queue-card-summary strong { color: var(--fg); }
+
+.queue-bottom-row { margin-top: 22px; }
+
+/* -- Edit Task section: editable step rows --------------------------------- */
+
+.edit-steps-list {
+  /* Was max(200px, min(440px, calc(100vh - 480px))) -- noticeably
+     bigger now on every dimension (floor, ceiling, and how much of
+     the viewport it's allowed to claim), so a normal-length task's
+     own steps are visible from the moment Edit Task opens, not after
+     scrolling -- the calc() floor is kept, not dropped entirely, so
+     this still degrades gracefully on a genuinely small window rather
+     than overflowing it. */
+  max-height: max(300px, min(720px, calc(100vh - 340px)));
+  overflow-y: auto;
+  padding-right: 4px;
+  margin: 14px 0;
+}
+.edit-steps-list::-webkit-scrollbar { width: 8px; }
+.edit-steps-list::-webkit-scrollbar-track { background: transparent; }
+.edit-steps-list::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.edit-steps-list::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+.edit-step-row {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  background: var(--panel);
+}
+
+/* Conditional/branching logic -- nesting indentation + marker-row
+   styling. See webui_app.py's own _edit_conditional_depths docstring
+   for the exact indentation convention this mirrors. */
+.edit-step-indented {
+  margin-left: calc(var(--depth, 0) * 22px);
+  /* A faint left rule ties an indented row back to its own block
+     visually, the same role an editor's own indent guide plays --
+     without it, deep nesting reads as "randomly offset" rather than
+     "inside something". */
+  border-left: 2px solid var(--section-accent-dim);
+}
+.edit-step-conditional-marker {
+  border-left: 3px solid #c9820a;
+  background: linear-gradient(to right, rgba(201, 130, 10, 0.08), transparent 40%);
+}
+.edit-step-conditional-marker .edit-step-text {
+  font-weight: 600;
+}
+.edit-step-loop-marker {
+  border-left: 3px solid #2fb8ff;
+  background: linear-gradient(to right, rgba(47, 184, 255, 0.08), transparent 40%);
+}
+.edit-step-loop-marker .edit-step-text {
+  font-weight: 600;
+}
+
+/* -- Edit Task: read-only flowchart overview -------------------------------
+   See webui_app.py's own get_edit_task_overview/_build_task_overview_tree
+   and app.js's own renderOverviewSequence for the full feature. Branches
+   render side by side (plain flexbox, not a computed graph layout) inside
+   a bracketed "split ... merge" block -- a genuine flowchart shape without
+   needing SVG path/arrow computation. */
+
+.edit-overview-toggle-btn {
+  margin-bottom: 22px;
+}
+.edit-undo-redo-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.edit-undo-redo-toolbar .btn {
+  padding: 6px 12px;
+}
+.edit-undo-redo-toolbar .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.edit-version-history-panel {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 16px;
+}
+.edit-version-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.edit-version-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+.edit-version-history-row .btn {
+  padding: 4px 10px;
+}
+.edit-overview-container {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+.overview-step-box {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 14px;
+  background: var(--panel);
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.overview-connector {
+  text-align: center;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.2;
+}
+.overview-if-block {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+  border-top: 2px solid #c9820a;
+  border-bottom: 2px solid #c9820a;
+  padding: 14px 0;
+  margin: 2px 0;
+}
+.overview-branch {
+  flex: 1 1 200px;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border: 1px dashed #c9820a;
+  border-radius: 8px;
+  padding: 10px;
+  background: rgba(201, 130, 10, 0.05);
+}
+.overview-branch-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: #c9820a;
+  text-align: center;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(201, 130, 10, 0.3);
+}
+.overview-branch-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.overview-branch-empty {
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+  text-align: center;
+  padding: 6px 0;
+}
+
+/* Loops -- a distinct blue/teal accent from conditionals' own orange,
+   so the two block types are visually distinguishable at a glance in
+   a task that uses both. */
+.overview-loop {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 2px solid #2fb8ff;
+  border-radius: 10px;
+  padding: 12px;
+  margin: 2px 0;
+  background: rgba(47, 184, 255, 0.05);
+}
+.overview-loop-label {
+  font-weight: 600;
+  font-size: 12px;
+  color: #6fd6ff;
+  text-align: center;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(47, 184, 255, 0.3);
+}
+.overview-loop-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.overview-loop-footer {
+  font-size: 11px;
+  color: #6fd6ff;
+  text-align: center;
+  font-style: italic;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(47, 184, 255, 0.3);
+}
+
+.edit-step-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.edit-step-index {
+  color: var(--muted);
+  font-size: 12px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+.edit-step-text {
+  flex: 1;
+  font-size: 12.5px;
+  color: var(--fg);
+  line-height: 1.5;
+}
+.edit-step-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.edit-step-actions button {
+  width: 26px;
+  height: 24px;
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: 5px;
+  color: var(--fg);
+  font-size: 11px;
+  cursor: pointer;
+  line-height: 1;
+}
+.edit-step-actions button:hover:not(:disabled) { border-color: var(--section-accent); color: var(--section-accent-bright); }
+.edit-step-actions button:disabled { opacity: 0.35; cursor: default; }
+.edit-step-actions .edit-delete-btn:hover:not(:disabled) { border-color: var(--danger); color: var(--danger-bright); }
+
+/* -- Edit Task: session-ending badge (Restart/Power Off/Sleep steps) ------- */
+
+.session-ending-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  color: var(--danger-bright);
+  border: 1px solid var(--danger);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* -- Edit Task: Screen IR step thumbnail ------------------------------------ */
+
+.edit-step-ir-thumb {
+  display: inline-block;
+  max-width: 160px;
+  max-height: 90px;
+  margin-top: 6px;
+  border: 1px solid var(--border-bright);
+  border-radius: 6px;
+  background: var(--panel-raised);
+  object-fit: contain;
+}
+
+/* -- Edit Task: missing-media fallback badge --------------------------------
+   Shown ONLY when a Screen IR template or Screenshot preview image
+   that's supposed to be on disk isn't there any more (moved/deleted
+   the task's own folder by hand, a partial copy, ...) -- see
+   .edit-step-ir-thumb's/buildScreenshotPreview's own "error" handlers
+   just above. This is deliberately the only remaining use of this
+   class: the earlier decorative icon+label badge shown on EVERY
+   Screenshot/Screen Recording step regardless of state was removed on
+   request (see buildScreenshotPreview/buildRecordingInfoPanel for
+   what replaced it -- a real preview thumbnail and a small detail
+   panel, respectively). */
+.media-step-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  color: var(--section-accent-bright);
+  border: 1px solid var(--section-accent-dim);
+  border-radius: 4px;
+  padding: 1px 6px;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--section-accent) 10%, transparent);
+}
+.media-step-badge-icon { font-size: 12px; line-height: 1; }
+
+/* -- Edit Task: Screen Recording start/stop detail panel -------------------
+   Replaces the old icon+label badge for these two step types (see
+   .media-step-badge's own comment) with a small, plain-text details
+   block -- name/options/save path for Start, one dynamic status line
+   for Stop -- in the same visual register as the rest of the step
+   card rather than a pill/tag. */
+.recording-info-panel {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-bright);
+  border-radius: 6px;
+  background: var(--panel-raised);
+  font-size: 11.5px;
+  color: var(--text);
+}
+.recording-info-row { opacity: 0.9; }
+.recording-info-dynamic {
+  opacity: 1;
+  font-weight: 600;
+  color: var(--section-accent-bright);
+}
+
+/* -- Edit Task: Screen IR step "recent tries" match-score history ---------- */
+
+.edit-step-match-history {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text);
+  opacity: 0.85;
+}
+.edit-step-match-history-label { white-space: nowrap; }
+.edit-step-match-sparkline {
+  margin: 0 4px;
+  vertical-align: middle;
+  overflow: visible;
+}
+.edit-step-match-sparkline-line {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.edit-step-match-sparkline-dot { cursor: default; }
+.edit-step-match-sparkline-dot.found { fill: var(--success); }
+.edit-step-match-sparkline-dot.not-found { fill: var(--danger-bright); }
+.edit-step-match-history-last { white-space: nowrap; color: var(--fg); }
+
+/* -- Edit Task: Screen IR/OCR "can't be edited directly" note --------------- */
+
+.edit-step-screen-ir-note {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--text);
+  opacity: 0.75;
+  font-style: italic;
+  max-width: 60ch;
+}
+
+/* -- Edit Task: insert-a-special-action picker ----------------------------- */
+
+.special-action-catalog {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.special-action-catalog::-webkit-scrollbar { width: 8px; }
+.special-action-catalog::-webkit-scrollbar-track { background: transparent; }
+.special-action-catalog::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.special-action-catalog::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+.special-action-category {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-top: 10px;
+}
+.special-action-category:first-child { margin-top: 0; }
+
+/* .special-action-item is a column: the clickable row (number, name,
+   badge, info toggle) on top, the expandable description below it --
+   overriding .task-picker-item's own row layout/padding/cursor, since
+   this one isn't itself the click target (the row inside it is, so
+   the info toggle can stop that click from also triggering an insert). */
+.special-action-item {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  cursor: default;
+}
+.special-action-item-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+.special-action-item .task-picker-item-name {
+  flex: 1;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: unset;
+}
+.special-action-info-btn {
+  flex-shrink: 0;
+  width: 22px;
+  height: 20px;
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  border-radius: 5px;
+  color: var(--section-accent-bright);
+  font-size: 10px;
+  cursor: pointer;
+  line-height: 1;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.special-action-info-btn:hover { border-color: var(--section-accent); color: var(--section-accent-bright); }
+.special-action-description {
+  margin: 0 12px 10px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+/* Vertical rhythm for the value-entry form (Set Volume / Set
+   Brightness): the input's own field-block already has bottom margin,
+   so this only needs to add breathing room *above* the button row,
+   and a consistent gap *between* Insert and Cancel instead of each
+   button carrying its own inconsistent margin. */
+#special-action-value-form { margin-top: 10px; }
+.special-action-value-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+.special-action-value-actions .btn { margin: 0; }
+
+/* Boundary between the end of a special-action's own insert/configuration
+   form (its Insert/Cancel button row) and whatever picker UI comes right
+   after it in the DOM -- the "Search actions..." filter box and catalog
+   list below it. Without this the button row's bottom edge sits flush
+   against the search box's top edge with no breathing room at all, since
+   neither .sub-options nor .special-action-value-actions carries any
+   margin-bottom of its own. Applied to every special-action config form
+   that precedes the catalog search box (value/screenshot/recording), not
+   just one of them, so this boundary reads the same everywhere it occurs. */
+.special-action-insert-form { margin-bottom: 18px; }
+
+.edit-step-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.edit-field-group {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.edit-field-group input {
+  width: 64px;
+  background: var(--panel-raised);
+  border: 1px solid var(--border-bright);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+.edit-field-group input:focus {
+  outline: none;
+  border-color: var(--section-accent);
+}
+
+.edit-save-btn { margin-top: 4px; }
+
+/* -- Logs section ----------------------------------------------------------- */
+
+.log-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.log-filters select {
+  width: auto;
+  background-color: var(--panel-raised);
+  border-color: var(--border-bright);
+  font-size: 12px;
+  padding: 6px 26px 6px 8px;
+  border-radius: 5px;
+}
+
+.log-btn-row { margin-bottom: 10px; }
+
+/* Logs specifically gets its own section-box turned into a flex
+   column, with .log-list itself set to fill whatever's actually left
+   (flex: 1; min-height: 0 is the standard pattern for "grow to fill,
+   but still allow shrinking below your own content's natural height
+   so overflow -- not this element's own layout -- decides when
+   scrolling kicks in") -- rather than .log-list's own max-height
+   being a second, independently hand-tuned viewport calc that has to
+   stay smaller than .section-box's own "100vh - 140px" cap by
+   whatever margin the filters/buttons/toasts above it happen to
+   need. That second formula existing at all was exactly the bug: making
+   .log-list bigger without re-deriving it against section-box's own
+   cap let .log-list's total height exceed what .section-box actually
+   had room for, so .section-box's own overflow-y:auto ALSO started
+   scrolling -- two nested, independent scrollbars for what should
+   read as one scrollable list. This flex approach can't drift out of
+   sync the same way: whatever the filters/buttons/toasts above
+   .log-list actually take up, .log-list gets everything else, and
+   never more than .section-box's own single cap allows. */
+#screen-logs .section-box {
+  display: flex;
+  flex-direction: column;
+}
+#screen-logs .log-filters,
+#screen-logs .log-btn-row,
+#screen-logs #log-export-error,
+#screen-logs #log-export-toast,
+#screen-logs #log-clear-toast,
+#screen-logs #log-empty-state,
+#screen-logs #log-filtered-empty-state {
+  flex-shrink: 0;
+}
+
+.log-list {
+  flex: 1;
+  min-height: 200px;  /* floor for a genuinely short window, same role the old max()'s 200px floor played */
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Describe, Edit Task, and Queue all had the exact same underlying
+   bug (confirmed directly, not just suspected, once Logs' own case
+   above got investigated): each has one long, genuinely scrollable
+   list (recorded-actions text, the steps list, the queue cards) sharing
+   its own section-box with several *other* fixed-size things (fields,
+   buttons, toasts) -- and with neither side aware of the other's own
+   sizing, the list's content plus everything around it could exceed
+   section-box's own separate cap, triggering section-box's own
+   overflow-y:auto on top of the list's already-scrolling one. Confirmed
+   empirically (scrollHeight > clientHeight on *both* section-box and
+   the inner list at once, before this fix) rather than assumed.
+   Same flex-fill treatment as Logs above: the list itself grows to
+   fill whatever's left; everything else around it keeps its own
+   natural size; section-box's own scrollbar never has anything left
+   to actually scroll. Describe/Edit Task nest one level deeper than
+   Logs/Queue (their lists live inside a #screen-X-loaded-state wrapper,
+   not directly inside .section-box), so each needs the same
+   flex-column-plus-flex:1-child pattern applied at *both* levels --
+   .section-box grows #*-loaded-state to fill its own space, then
+   #*-loaded-state grows the one list inside *it*. */
+#screen-describe .section-box,
+#screen-edit .section-box,
+#screen-queue .section-box {
+  display: flex;
+  flex-direction: column;
+  /* Explicit height, not just the inherited max-height cap -- a
+     flex child's flex:1 needs its container to have a *definite*
+     size to redistribute "remaining space" from; max-height alone
+     only constrains an upper bound, it doesn't give flex anything to
+     actually divide up when the box's own natural (shrink-to-fit)
+     content is shorter than that cap. Confirmed directly: without
+     this, the flex:1 list below was consistently landing at exactly
+     its own min-height floor regardless of how much viewport room was
+     genuinely free, rather than actually growing into it. */
+  height: max(200px, calc(100vh - 140px));
+}
+#screen-describe .section-box > *,
+#screen-edit .section-box > *,
+#screen-queue .section-box > * {
+  flex-shrink: 0;
+}
+#screen-describe #describe-loaded-state,
+#screen-edit #edit-loaded-state {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#screen-describe #describe-loaded-state > *,
+#screen-edit #edit-loaded-state > * {
+  flex-shrink: 0;
+}
+#screen-describe #describe-actions-box {
+  flex: 1;
+  min-height: 140px;
+  max-height: none;  /* overrides the shared .actions-box class's own cap (also used by Play's progress box, untouched here) */
+}
+#screen-edit #edit-steps-list {
+  flex: 1;
+  /* Was 140px -- raised substantially so a normal-length task's own
+     steps are visible without scrolling from the moment Edit Task
+     opens, rather than only once the surrounding flex layout happens
+     to have that much room to spare. flex: 1 (kept, not removed)
+     still lets this grow even taller than this floor on a larger
+     window -- this only raises the GUARANTEED minimum, not a rigid
+     fixed size that would waste space for a short task or overflow a
+     small window. */
+  min-height: 560px;
+  max-height: none;  /* overrides .edit-steps-list's own base cap */
+}
+/* A brand-new blank task (create_blank_task, zero steps) has nothing
+   at all to show here -- the 560px floor above still applied even
+   then, reserving that much dead vertical space before "Insert a
+   special action" (the very next section, and the ONE thing a blank
+   task's own edit session actually needs first) could even be reached
+   -- .section-box's own overflow-y:auto (see above) meant that
+   section was really just scrolled out of view, not literally hidden,
+   but confirmed as a real, reported bug either way: it read as "the
+   special actions section isn't showing" until something else (using
+   VIEW AS FLOWCHART, whose own empty-tree view needs nowhere near as
+   much room) happened to scroll it back into reach. renderEditState
+   toggles this class the moment steps.length is 0, dropping the
+   floor back to a small, honest size instead. */
+#screen-edit #edit-steps-list.edit-steps-list-empty {
+  min-height: 0;
+  flex: 0 0 auto;
+}
+.edit-steps-empty-note { margin: 0; }
+#screen-queue #queue-list {
+  flex: 1;
+  min-height: 140px;
+  max-height: none;  /* overrides .queue-list's own base cap */
+}
+.log-list::-webkit-scrollbar { width: 8px; }
+.log-list::-webkit-scrollbar-track { background: transparent; }
+.log-list::-webkit-scrollbar-thumb { background: var(--section-accent-dim); border-radius: 4px; }
+.log-list::-webkit-scrollbar-thumb:hover { background: var(--section-accent); }
+
+.log-entry {
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--muted);
+  border-radius: 6px;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  background: var(--panel);
+  font-size: 12px;
+}
+.log-entry.status-completed { border-left-color: var(--success); }
+.log-entry.status-cancelled { border-left-color: var(--danger); }
+.log-entry.status-failed { border-left-color: var(--danger-bright); }
+.log-entry.status-in_progress { border-left-color: var(--section-accent); }
+
+.log-entry-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.log-entry-name { color: var(--fg); font-weight: 700; }
+.log-entry-action { color: var(--section-accent-bright); }
+.log-entry-status {
+  font-size: 10.5px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.log-entry.status-completed .log-entry-status { color: var(--success-bright); }
+.log-entry.status-cancelled .log-entry-status,
+.log-entry.status-failed .log-entry-status { color: var(--danger-bright); }
+.log-entry.status-in_progress .log-entry-status { color: var(--section-accent-bright); }
+
+.log-entry-desc { color: var(--muted); margin-top: 3px; }
+.log-entry-times { color: var(--muted); margin-top: 3px; font-size: 11px; }
+
+/* -- Record section: recording-option checkboxes --------------------------- */
+
+.record-options-block { margin-top: 16px; }
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--fg);
+  margin-top: 8px;
+  margin-bottom: 0;
+  cursor: pointer;
+}
+.checkbox-row input[type="checkbox"] {
+  accent-color: var(--section-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* Sub-options greyed out (not hidden) when their own master checkbox
+   above is unchecked -- e.g. "Record mouse movements" under "Record
+   mouse events". The child <input>s also get a real `disabled`
+   attribute (see app.js's own syncMouseKeyboardSubOptions), which is
+   what actually blocks input/keyboard interaction; this class is only
+   the visual half of that -- dimmed text/checkbox and a not-allowed
+   cursor, so the greyed-out state reads as inert at a glance, not just
+   behaves that way. */
+.sub-options.disabled { opacity: 0.45; }
+.sub-options.disabled .checkbox-row { cursor: not-allowed; }
+.sub-options.disabled .checkbox-row input[type="checkbox"] { cursor: not-allowed; }
+
+/* A checkbox-row that's the LAST thing before whatever comes next (a
+   field-block, an error/toast pair, a Save button) rather than one
+   more item in a stacked group of its own -- .checkbox-row's own
+   default margin-bottom is 0 (right, for a group of several stacked
+   together) and nothing that typically follows one of these has any
+   margin-top of its own either, so without this the two would sit
+   right on top of each other. Applied wherever a lone checkbox
+   toggle stands as its own field in Account/Settings/Edit Task (Auto-
+   login, master Notifications toggle, ...) for one consistent gap
+   instead of each one growing its own ID-scoped override. */
+.checkbox-row.checkbox-standalone {
+  margin-bottom: 16px;
+}
+
+/* -- Record section: screen-record-for-debugging sub-options --------------- */
+
+.sub-options {
+  margin-top: 10px;
+  margin-left: 22px;   /* lines up under the checkbox label's text, not its box */
+  padding: 12px 14px;
+  border-left: 2px solid var(--section-accent-dim);
+  background: var(--panel);
+  border-radius: 0 6px 6px 0;
+}
+.sub-options .field-block:first-child { margin-top: 0; }
+.sub-options-heading {
+  font-size: 12px; font-weight: 700; color: var(--text);
+  margin: 16px 0 4px 0;
+}
+.sub-options-heading:first-child { margin-top: 0; }
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--fg);
+  margin-top: 6px;
+  margin-bottom: 0;
+  cursor: pointer;
+}
+.radio-row input[type="radio"] {
+  accent-color: var(--section-accent);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#mic-device-list { margin-top: 4px; }
+#mic-device-list .radio-row { margin-left: 4px; }
+
+input[type="range"] {
+  width: 100%;
+  accent-color: var(--section-accent);
+  cursor: pointer;
+}
+#ffmpeg-missing-warning { margin-bottom: 10px; }
+#screen-record-warning:empty { display: none; }
+
+/* -- Edit Task/Describe/Screen Recording sections: debug screen-
+   recording playback ---------------------------------------------------- */
+
+/* margin-top matches margin-bottom deliberately -- this block is
+   shared by Edit Task's, Describe's, and Screen Recording's own debug
+   video preview, each of which sits right after a run of toast/error
+   divs that are usually empty (display:none, contributing no space at
+   all) but occasionally show a message (a real height, pushing
+   everything below it down). Without a top margin of its own, the gap
+   above this block was entirely at the mercy of whichever of those
+   happened to be visible at that exact moment -- reasonable-looking
+   the instant a "Loaded: X" toast was still showing, then collapsing
+   to a literal 0px gap once that toast's own auto-clear timer ran out
+   a couple of seconds later (confirmed directly: measured 0 on a real
+   render after the toast cleared). A fixed top margin means the
+   spacing above this block reads the same regardless of what, if
+   anything, is currently showing above it. */
+.debug-video-block { margin-top: 20px; margin-bottom: 20px; }
+/* This label is nested one level down (inside #describe-video-block /
+   #edit-video-block, not a direct child of .section-box), so
+   `label:first-of-type` above -- meant only to zero out the very
+   first label under a section's own title, where the section-box's
+   padding already provides top breathing room -- ends up matching it
+   too, since it's the first (only) label *within that nested div*.
+   That left it sitting flush against .actions-box's bottom border
+   above it with no gap at all. Restoring its normal top margin here
+   (the same 22px every other label in the app uses) undoes that
+   unintended match rather than inventing new spacing. */
+#describe-video-block > label,
+#edit-video-block > label {
+  margin-top: 22px;
+}
+/* The "Preview"/"CLOSE PREVIEW" header row sits directly above the
+   video with nothing else between them -- .picker-header's own
+   margin-bottom stays 0 everywhere else on purpose (it's also used
+   for every picker's own "list name + sort buttons" header, which
+   doesn't want this extra gap), so this needs its own explicit rule
+   rather than changing .picker-header itself. */
+.debug-video-block .picker-header {
+  margin-bottom: 12px;
+}
+.debug-video {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border: 1px solid var(--border-bright);
+  background: #000;
+  /* No extra margin-top here on top of the label's own 10px
+     margin-bottom above -- every other label-to-field gap in the app
+     is exactly that 10px; giving the video an additional 4px made
+     this one pair alone sit noticeably further apart than the same
+     label-to-field gap looks everywhere else. */
+}
+.debug-video-open-link {
+  display: inline-block;
+  margin-top: 6px;
+  color: var(--section-accent);
+}
+.debug-video-open-link:hover { color: var(--section-accent-bright); }
+
+/* -- Custom confirm dialog (replaces the browser's native confirm()) ----- */
+/* One reusable modal for every yes/no confirmation in the app (Manage's
+   delete, Logs' Clear Log, Queue's "replace current queue?") -- see
+   app.js's showConfirmDialog(). Colored via the same --section-accent
+   variable every other section-scoped element already reads, so it
+   automatically matches whichever section is currently active
+   (body.section-X) with no per-call color plumbing needed. */
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(3, 6, 12, 0.72);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.confirm-overlay.showing {
+  opacity: 1;
+  pointer-events: auto;
+}
+.confirm-dialog {
+  width: min(400px, calc(100vw - 48px));
+  background: var(--panel-raised);
+  border: 1px solid var(--section-accent-dim);
+  border-radius: 12px;
+  padding: 22px 22px 18px 22px;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--section-accent) 30%, transparent),
+    0 20px 60px -12px rgba(0, 0, 0, 0.7),
+    0 0 40px -8px color-mix(in srgb, var(--section-accent) 35%, transparent);
+  transform: translateY(6px) scale(0.98);
+  transition: transform 0.15s ease;
+}
+.confirm-overlay.showing .confirm-dialog {
+  transform: translateY(0) scale(1);
+}
+
+/* Reset progress overlay -- shares .confirm-overlay's own structure
+   but stacks above it (z-index higher than the base 1000) so it can
+   correctly take over even if a confirm dialog was still visually
+   transitioning out the instant reset began. Centered spinner +
+   stage text, no buttons -- see index.html's own comment on why. */
+#reset-progress-overlay {
+  z-index: 1001;
+}
+.reset-progress-dialog {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.reset-progress-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid color-mix(in srgb, var(--section-accent) 25%, transparent);
+  border-top-color: var(--section-accent-bright);
+  animation: reset-progress-spin 0.8s linear infinite;
+}
+.reset-progress-dialog.success .reset-progress-spinner {
+  animation: none;
+  border: none;
+  background: var(--success);
+  -webkit-mask: radial-gradient(circle 14px at 12px 12px, transparent 12px, #000 13px);
+}
+@keyframes reset-progress-spin {
+  to { transform: rotate(360deg); }
+}
+.confirm-dialog-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--section-accent-bright);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--section-accent) 45%, transparent);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.confirm-dialog-title::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--section-accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--section-accent) 70%, transparent);
+  flex-shrink: 0;
+}
+.confirm-dialog-message {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--fg);
+  margin-bottom: 20px;
+  white-space: pre-line;
+}
+/* Prompt dialog's text input -- deliberately NOT reusing the generic
+   `input[type="text"]` rule's default border-radius/padding as-is
+   (same specificity trap already documented on .picker-search-input
+   in the search-field CSS above), just scoped narrowly since this is
+   the only text input inside a .confirm-dialog. */
+.confirm-dialog #prompt-dialog-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  font-family: var(--ui-sans);
+  font-size: 13px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 10px;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.confirm-dialog #prompt-dialog-input:focus {
+  outline: none;
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--section-accent) 45%, transparent);
+}
+.confirm-dialog #prompt-dialog-error { margin-bottom: 12px; }
+.confirm-dialog-actions {
+  display: flex;
+  gap: 10px;
+}
+.confirm-dialog-actions .btn { width: auto; flex: 1; padding: 10px 14px; font-size: 12.5px; }
+
+/* -- Authentication screen (setup / login) -------------------------------- */
+/* Its own accent (a violet, distinct from every section color so it
+   doesn't visually suggest "this is the Xyz section") -- set as a
+   local CSS variable here rather than added to body's section-color
+   switcher, since this isn't a section and never appears alongside
+   the sidebar that variable exists for. */
+.auth-screen {
+  --auth-accent: #a78bfa;
+  --auth-accent-bright: #d4c3ff;
+  --auth-accent-dim: #362a5c;
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(ellipse 900px 500px at 50% -10%, rgba(167, 139, 250, 0.10), transparent 60%),
+    var(--bg);
+}
+.auth-card {
+  width: min(420px, calc(100vw - 40px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 38px 34px 32px 34px;
+  box-shadow:
+    0 24px 70px -18px rgba(0, 0, 0, 0.7),
+    0 0 60px -14px color-mix(in srgb, var(--auth-accent) 26%, transparent);
+}
+/* Matches this app's own established scrollbar pattern (see .content's
+   own rules) but with --auth-accent/-dim -- this screen has its own
+   dedicated purple color scheme, separate from any section's
+   --section-accent (see .auth-screen's own custom properties above),
+   so the scrollbar matches THAT, the same as every field/button on
+   this screen already does, rather than falling back to a color that
+   wouldn't actually appear anywhere else on this screen. */
+.auth-card::-webkit-scrollbar { width: 10px; }
+.auth-card::-webkit-scrollbar-track { background: transparent; }
+.auth-card::-webkit-scrollbar-thumb {
+  background: var(--auth-accent-dim);
+  border-radius: 5px;
+}
+.auth-card::-webkit-scrollbar-thumb:hover { background: var(--auth-accent); }
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  color: var(--fg);
+  margin-bottom: 26px;
+}
+.auth-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  filter: drop-shadow(0 8px 22px rgba(124,124,246,0.4));
+}
+.auth-wordmark {
+  font-family: var(--ui-sans);
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.2px;
+}
+.auth-brand .cursor {
+  color: var(--auth-accent);
+  animation: blink 1.1s steps(1) infinite;
+}
+.auth-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--auth-accent-bright);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--auth-accent) 45%, transparent);
+  margin: 0 0 8px 0;
+}
+.auth-subtitle {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0 0 22px 0;
+}
+.auth-screen .field-block { margin-bottom: 18px; }
+.auth-screen input[type="text"]:focus,
+.auth-screen input[type="password"]:focus {
+  border-color: var(--auth-accent);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3),
+              0 0 0 3px color-mix(in srgb, var(--auth-accent) 15%, transparent);
+}
+.auth-screen .btn-primary {
+  width: 100%;
+  margin-top: 4px;
+  background: linear-gradient(180deg, var(--auth-accent-bright), var(--auth-accent));
+  color: #1a1030;
+  border-color: transparent;
+}
+.auth-screen .btn-primary:hover { filter: brightness(1.08); }
+/* -- Expose API section ---------------------------------------------------- */
+.expose-visibility-section {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+/* Public Access: proper vertical breathing room between the preceding
+   explanatory text and the DOWNLOAD CLOUDFLARED button -- .muted-note
+   only ever sets margin-top on itself, never margin-bottom, so with
+   nothing else added here the button (and the rest of the install
+   block) sat flush against whichever note happened to be showing
+   right above it. Also spaces the "keep this on across restarts"
+   checkbox block, and the running/enable blocks, consistently with
+   how every other field-to-field gap in this app already reads. */
+#public-access-install-block,
+#public-access-enable-block,
+#public-access-running-block {
+  margin-top: 16px;
+}
+.expose-visibility-list {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.expose-visibility-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  transition: background 0.12s ease;
+}
+.expose-visibility-row:hover { background: var(--panel-raised); }
+.expose-visibility-row input[type="checkbox"] {
+  flex-shrink: 0;
+  accent-color: var(--section-accent);
+  cursor: pointer;
+}
+.expose-visibility-row.locked input[type="checkbox"] {
+  accent-color: var(--muted);
+  cursor: not-allowed;
+}
+.expose-visibility-row-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.expose-visibility-row.locked .expose-visibility-row-title {
+  color: var(--muted);
+}
+.expose-visibility-row-note {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--muted);
+  font-style: italic;
+}
+.expose-api-link-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.expose-api-link-field {
+  color: var(--success) !important;
+  font-weight: 600;
+}
+.expose-api-link-row .btn {
+  width: auto;
+  flex-shrink: 0;
+  padding: 10px 16px;
+}
+
+/* -- Send public URL via WhatsApp/Email (Public Access's own send-link
+   feature) -------------------------------------------------------- */
+.send-link-block {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+.send-link-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.send-link-name-row code {
+  background: var(--panel-raised);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  color: var(--fg);
+}
+.send-link-copy-name-btn {
+  width: auto;
+  flex-shrink: 0;
+  padding: 3px 10px;
+  font-size: 10px;
+}
+#send-link-active-block {
+  margin-top: 12px;
+}
+
+/* ===================================================================
+   RESPONSIVE -- narrow viewports (phones, small tablets accessing the
+   Network API over the local network; see expose_api.py). The rest of
+   this file was written for the app's own fixed-size desktop window,
+   so nothing above assumes anything smaller than that -- this section
+   is the one place that does. Two breakpoints: a general "narrow
+   window/tablet" one, and a tighter one for typical phone widths
+   layered on top of it.
+
+   The core layout change: the sidebar goes from a tall column down
+   the left edge to a slim horizontal bar across the top, with its nav
+   items scrolling sideways instead of down -- a phone screen is wide
+   enough for one text line of nav but nowhere near tall enough to
+   spare 168px of vertical space for a full sidebar the way the
+   desktop window can. Everything else here (input sizing, button
+   rows, font/spacing scale-down) exists to keep already-flex/wrap-
+   aware elements from overflowing horizontally at this width, not to
+   redesign them. */
+
+/* Flex items don't shrink below their content's own intrinsic size by
+   default (min-width:auto), which is exactly what lets a single wide
+   input -- the Expose API link field showing a full "http://192.168.
+   x.x:8765" address, in particular -- push its row wider than the
+   viewport instead of actually shrinking. Applies at every width, not
+   just inside the media queries below, since this is a correctness
+   fix for flex sizing generally, not a look that only matters on
+   small screens. */
+.expose-api-link-row input,
+.password-field-wrap input {
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .app-layout { flex-direction: column; }
+
+  .sidebar {
+    width: 100%;
+    flex: 0 0 auto;
+    height: auto;
+    flex-direction: column;
+    padding: 10px 0 8px 0;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar-brand {
+    padding: 0 14px 8px 14px;
+    font-size: 13px;
+  }
+  /* Sideways instead of downward -- see the block comment above.
+     display:flex is set here (not as .nav-list's own base rule, which
+     doesn't need it -- ordinary block stacking already produces the
+     desktop's vertical list) because flex-direction only has any
+     effect on an element that's actually a flex container to begin
+     with. */
+  .nav-list {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 10px 2px 10px;
+    gap: 2px;
+  }
+  .nav-item {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    /* Overrides the desktop rule's width:100% (meant for the vertical
+       list, where each item should span the sidebar's width) -- in
+       this horizontal row each item sizes to its own icon+label
+       instead. The active state is the same rounded pill as desktop
+       (background + inset ring from the base .nav-item.active rule),
+       which works equally well in a row, so no separate indicator is
+       needed here. */
+    width: auto;
+    padding: 8px 12px;
+    margin: 0;
+  }
+  .nav-dot { display: none; }
+
+  .sidebar-footer-row {
+    margin-top: 4px;
+    padding: 8px 14px 0 14px;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar-footer { padding: 6px 14px 0 14px; }
+
+  .content {
+    padding: 20px 16px 28px 16px;
+    /* .app-layout is now a column flex container (see above), so
+       .content's own flex-basis:0% (from its existing `flex: 1`) is
+       what's supposed to let it size to "whatever's left after the
+       sidebar" and scroll internally past that -- but a flex item's
+       default min-height:auto still floors it at its own content's
+       full height regardless, which would grow .content (and the
+       page) past the viewport instead of scrolling, exactly the
+       "html,body:overflow:hidden with a taller-than-viewport child"
+       trap this rule exists to avoid. */
+    min-height: 0;
+  }
+  .screen { max-width: 100%; }
+  .section-title { font-size: 17px; margin-bottom: 20px; }
+
+  /* Two-button rows (Save/Reset, etc.) still fit side by side down to
+     the tighter breakpoint below, so this only guards against a third
+     narrower case: two buttons whose own labels are long enough that
+     even half-width each would clip, in which case stacking beats
+     truncating. */
+  .btn-row { flex-wrap: wrap; }
+  .btn-col { min-width: 140px; }
+}
+
+@media (max-width: 460px) {
+  .sidebar-brand { font-size: 12px; }
+  .nav-item { font-size: 11px; padding: 8px 11px; }
+  .content { padding: 16px 12px 24px 12px; }
+  .section-title { font-size: 16px; }
+  /* Below this width even two roughly-equal buttons (Save/Reset,
+     Cancel/Confirm) read better stacked full-width than squeezed
+     side by side. */
+  .btn-row { flex-direction: column; }
+  .btn-col { min-width: 0; }
+}
+
+
+/* =========================================================================
+   LIGHT THEME
+   Opt-in via data-theme="light" on <html> (set by webui/theme-init.js
+   before first paint, toggled from the sidebar). Self-contained at the end
+   of the file so it's easy to review and never interferes with the default
+   dark theme, which remains the app's base look with no attribute set.
+
+   Most of the UI (78% of color declarations) already reads the shared
+   neutral tokens, so redefining those below re-skins the bulk of the app
+   automatically. The per-section accent colors are the exception -- they're
+   set as literals at #screen-X / body.section-X specificity, so the block
+   further down re-derives their text/tint variants for a light background
+   from each section's own --section-accent via color-mix (one rule, all 14
+   sections), rather than hand-picking 14 new palettes.
+   ========================================================================= */
+html[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f6fb;
+  --bg-glow: radial-gradient(ellipse 1000px 560px at 50% -14%, rgba(124,124,246,0.10), transparent 60%);
+  --panel: #ffffff;
+  --panel-raised: #f2f3f9;
+  --border: #e3e6f0;
+  --border-bright: #cdd2e2;
+  --fg: #1b2030;
+  --muted: #5c657a;
+  --label-fg: #333a4c;
+  --accent: #6d5cf6;
+  --accent-bright: #5a49e0;
+  --accent-dim: #ebe9fd;
+  --shadow-sm: 0 1px 2px rgba(30,40,80,0.08);
+  --shadow-md: 0 6px 20px rgba(30,40,80,0.10);
+  --shadow-lg: 0 18px 48px rgba(30,40,80,0.16);
+  /* Auth screen's own accent family, darkened for contrast on white. */
+  --auth-accent: #6d5cf6;
+  --auth-accent-bright: #5a49e0;
+  --auth-accent-dim: #ebe9fd;
+}
+
+/* Per-section accents on light: keep each section's own hue for the solid
+   fills/borders/title-bar (they carry dark text and read fine on white),
+   but derive a DARKER variant for accent-colored TEXT (the old "-bright"
+   was tuned to glow on black and would wash out on white) and a pale TINT
+   for the "-dim" subtle backgrounds. color-mix references each element's
+   own --section-accent, so this single rule covers every section. */
+html[data-theme="light"] #screen-record,
+html[data-theme="light"] #screen-play,
+html[data-theme="light"] #screen-describe,
+html[data-theme="light"] #screen-queue,
+html[data-theme="light"] #screen-schedule,
+html[data-theme="light"] #screen-edit,
+html[data-theme="light"] #screen-manage,
+html[data-theme="light"] #screen-screen-recording,
+html[data-theme="light"] #screen-logs,
+html[data-theme="light"] #screen-expose-api,
+html[data-theme="light"] #screen-account,
+html[data-theme="light"] #screen-customize-hotkeys,
+html[data-theme="light"] #screen-task-hotkeys,
+html[data-theme="light"] #screen-settings,
+html[data-theme="light"] body.section-record,
+html[data-theme="light"] body.section-play,
+html[data-theme="light"] body.section-describe,
+html[data-theme="light"] body.section-queue,
+html[data-theme="light"] body.section-schedule,
+html[data-theme="light"] body.section-edit,
+html[data-theme="light"] body.section-manage,
+html[data-theme="light"] body.section-screen-recording,
+html[data-theme="light"] body.section-logs,
+html[data-theme="light"] body.section-expose-api,
+html[data-theme="light"] body.section-account,
+html[data-theme="light"] body.section-customize-hotkeys,
+html[data-theme="light"] body.section-task-hotkeys,
+html[data-theme="light"] body.section-settings {
+  --section-accent-bright: color-mix(in srgb, var(--section-accent) 62%, #000);
+  --section-accent-dim: color-mix(in srgb, var(--section-accent) 15%, #fff);
+}
+
+/* Filled primary/success/danger buttons on light: a solid, saturated fill
+   with white text reads far better on a white page than the dark theme's
+   light-gradient-with-dark-text treatment (which would be a pale button
+   floating on a pale page). */
+html[data-theme="light"] .btn-primary {
+  background: var(--section-accent);
+  color: #fff;
+}
+html[data-theme="light"] .btn-success { background: #16a34a; color: #fff; }
+html[data-theme="light"] .btn-danger  { background: #e11d48; color: #fff; }
+
+/* The nav active pill: a touch more fill so it reads on white. */
+html[data-theme="light"] .nav-item.active {
+  background: color-mix(in srgb, var(--section-accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--section-accent) 34%, transparent);
+}
+html[data-theme="light"] .nav-item:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+
+/* Section title marker + the whole sidebar/logo drop shadow were tuned for
+   dark; soften the logo glow so it doesn't look muddy on white. */
+html[data-theme="light"] .sidebar-logo,
+html[data-theme="light"] .auth-logo {
+  filter: drop-shadow(0 3px 8px rgba(124,124,246,0.28));
+}

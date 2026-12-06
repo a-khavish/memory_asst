@@ -1,0 +1,85 @@
+name: Build installers
+
+# Builds install method 2 -- the packaged installers -- on each
+# platform's own runner. A PyInstaller bundle contains real native
+# binaries for the OS it was built on, and there is no supported way to
+# cross-build them (see packaging/build_installer.py's own docstring),
+# so "build on every platform" is not a convenience here, it is the
+# only way to produce them at all.
+#
+# Runs on a version tag for a real release, and on demand so the
+# packaging can be verified without tagging anything.
+
+on:
+  push:
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            label: Linux (.run)
+          - os: windows-latest
+            label: Windows (setup.exe)
+          - os: macos-latest
+            label: macOS (.app)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # pywebview's GTK backend needs these at BUILD time too: the spec
+      # imports webview to enumerate its backend submodules, and that
+      # import fails without the typelibs present.
+      - name: Install system deps (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgirepository1.0-dev gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.1 || \
+          sudo apt-get install -y libgirepository1.0-dev gir1.2-gtk-3.0 \
+            gir1.2-webkit2-4.0
+
+      - name: Install the project and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install ".[scheduling,screen_recording]"
+          pip install pyinstaller
+
+      # The build script runs the bundled exe's own --help and refuses
+      # to package anything if it fails, which is what makes this job a
+      # real check rather than just an artifact producer. On Linux that
+      # needs a display for the GTK import, hence xvfb.
+      - name: Build the installer
+        if: runner.os != 'Linux'
+        run: python packaging/build_installer.py --clean
+
+      - name: Build the installer (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python packaging/build_installer.py --clean
+
+      - name: Upload the artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: memory_asst-${{ runner.os }}
+          # The bundle directory itself is deliberately not uploaded --
+          # it's the same content as the archive, at several times the
+          # upload size.
+          path: |
+            dist/*.run
+            dist/*.exe
+            dist/*.tar.gz
+            dist/*.zip
+          if-no-files-found: error
