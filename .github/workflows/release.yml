@@ -83,3 +83,51 @@ jobs:
             dist/*.tar.gz
             dist/*.zip
           if-no-files-found: error
+
+  # Attaching the installers to a real GitHub Release is a separate step
+  # from building them, and it is the step that matters to anyone who
+  # isn't signed in: an Actions artifact expires after 90 days and can
+  # only be downloaded by someone logged into GitHub, so on its own the
+  # job above produces installers that no ordinary visitor can reach.
+  # The README's download link points at the Releases page, so this is
+  # what makes that link real.
+  release:
+    name: Publish the release
+    needs: build
+    # Only for a version tag. A manual workflow_dispatch run still
+    # builds and uploads artifacts above, but must not publish a
+    # release, since there is no tag to attach one to.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      # Overrides the read-only default at the top of this file. This is
+      # the single job here that writes anything, and it needs exactly
+      # this one scope to create the release.
+      contents: write
+    steps:
+      - name: Collect every platform's artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Create the release and attach the installers
+        env:
+          # github.token is the automatically-provisioned token for this
+          # run. Deliberately using the gh CLI (preinstalled on the
+          # runner) rather than a third-party release action: this repo
+          # ships an input-automation tool, and not handing a build
+          # token to an external action is worth the few extra lines.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mapfile -t FILES < <(find artifacts -type f | sort)
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "No artifacts were downloaded -- refusing to publish an empty release." >&2
+            exit 1
+          fi
+          printf '  %s\n' "${FILES[@]}"
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes \
+            "${FILES[@]}"

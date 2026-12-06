@@ -26,6 +26,19 @@ _requires_real_capture = pytest.mark.skipif(
     not (_REAL_FFMPEG and _HAS_DISPLAY),
     reason="needs a real ffmpeg binary and an X11 DISPLAY to actually capture a screen")
 
+# Looked up on PATH in its own right, NOT derived from _REAL_FFMPEG by
+# string substitution. The two are packaged together often enough to
+# make that tempting, and it is wrong twice over: they need not live in
+# the same directory (a locally-built ffmpeg in /usr/local/bin next to
+# a distro ffprobe in /usr/bin is enough to break it, and that is a
+# real configuration this failed on), and a path that contains the
+# substring "ffmpeg" anywhere else -- /opt/ffmpeg/bin/ffmpeg -- gets
+# mangled into a directory that never existed.
+_REAL_FFPROBE = shutil.which("ffprobe")
+_requires_ffprobe = pytest.mark.skipif(
+    not _REAL_FFPROBE,
+    reason="needs a real ffprobe binary to inspect the produced file")
+
 
 # -- quality preset mapping ------------------------------------------------
 
@@ -357,6 +370,7 @@ def test_scan_uses_parent_folder_name_for_a_plain_recording_mp4(tmp_path):
 # nonzero duration on the repaired output.
 
 @_requires_real_capture
+@_requires_ffprobe
 def test_scan_repairs_a_real_recording_killed_mid_capture(tmp_path):
     final_path = tmp_path / "recording.mp4"
     rec = ScreenRecorder(
@@ -391,7 +405,7 @@ def test_scan_repairs_a_real_recording_killed_mid_capture(tmp_path):
     assert final_path.is_file()
 
     verify = subprocess.run(
-        [_REAL_FFMPEG.replace("ffmpeg", "ffprobe"), "-v", "error",
+        [_REAL_FFPROBE, "-v", "error",
          "-show_entries", "format=duration",
          "-of", "default=noprint_wrappers=1:nokey=1", str(final_path)],
         capture_output=True, text=True,

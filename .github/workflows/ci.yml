@@ -8,11 +8,30 @@ on:
 jobs:
   test:
     name: Test (Python ${{ matrix.python-version }})
-    runs-on: ubuntu-latest
+    # Pinned per entry rather than a bare ubuntu-latest: ubuntu-latest
+    # is now Ubuntu 26.04, and actions/setup-python publishes no 3.9
+    # build for that image, so a 3.9 entry on it fails in seconds at
+    # the setup step without ever running a test. pyproject.toml
+    # declares requires-python >=3.9, so 3.9 is tested on the last
+    # image that can still provide it.
+    #
+    # When ubuntu-22.04 is retired, the choice is to either drop the
+    # 3.9 claim (bump requires-python and setup.py's MIN_PYTHON to
+    # 3.10) or test 3.9 in a container. Python 3.9 reached end of life
+    # in October 2025, so bumping is the likely answer.
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.9", "3.11", "3.12"]
+        include:
+          - python-version: "3.9"
+            runner: ubuntu-22.04
+          - python-version: "3.11"
+            runner: ubuntu-latest
+          - python-version: "3.12"
+            runner: ubuntu-latest
+          - python-version: "3.13"
+            runner: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 

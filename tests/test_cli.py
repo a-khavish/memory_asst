@@ -6,6 +6,33 @@ import pytest
 from memory_asst.cli import _resolve_task_path
 
 
+# tkinter is an OPTIONAL fallback here, not a dependency: it is only
+# reached by _show_startup_error_and_exit on non-Windows platforms, it
+# is wrapped in its own try/except there, and the function still exits
+# correctly without it. It is deliberately absent from pyproject.toml
+# for that reason -- it cannot be pip-installed anyway.
+#
+# So it genuinely may not be importable, and two real environments
+# where it isn't are this project's own CI (actions/setup-python
+# publishes Linux builds without the _tkinter extension -- see
+# actions/setup-python#402) and any distro that splits it into a
+# separate python3-tk package nobody installed. The two tests that
+# monkeypatch tkinter attributes need the module to exist to patch it,
+# so they skip rather than fail there; the behaviour that actually
+# matters when tkinter is missing is covered by its own test below,
+# which runs everywhere.
+try:
+    import tkinter as _tkinter_module
+except Exception:  # pragma: no cover -- depends on the environment
+    _tkinter_module = None
+
+_requires_tkinter = pytest.mark.skipif(
+    _tkinter_module is None,
+    reason="tkinter is not importable here; the missing-tkinter path is "
+           "covered by its own test instead",
+)
+
+
 def test_adds_json_extension_when_missing():
     p = _resolve_task_path("my_task")
     assert p.name == "my_task.json"
@@ -99,6 +126,7 @@ def test_main_passes_the_real_pygame_error_reason_into_the_error_message(monkeyp
     assert "Couldn't open audio device" in captured["message"]
 
 
+@_requires_tkinter
 def test_show_startup_error_and_exit_exits_with_nonzero_status(monkeypatch):
     import tkinter
     from memory_asst import cli
@@ -116,6 +144,7 @@ def test_show_startup_error_and_exit_exits_with_nonzero_status(monkeypatch):
     assert exc_info.value.code == 1
 
 
+@_requires_tkinter
 def test_show_startup_error_and_exit_still_exits_if_every_dialog_option_fails(monkeypatch):
     """Confirms this never hangs or silently swallows the exit even if
     NEITHER the Windows nor the tkinter path could actually run (e.g.
@@ -130,6 +159,40 @@ def test_show_startup_error_and_exit_still_exits_if_every_dialog_option_fails(mo
         raise RuntimeError("no display")
 
     monkeypatch.setattr("tkinter.Tk", _raise_tk)
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli._show_startup_error_and_exit("Title", "Message")
+
+    assert exc_info.value.code == 1
+
+
+def test_show_startup_error_and_exit_exits_when_tkinter_is_not_installed(monkeypatch):
+    """The case the two tests above cannot cover, because they need
+    tkinter present in order to patch it: tkinter not being importable
+    at all.
+
+    This is not hypothetical -- it is exactly what this project's own
+    CI runs into (see the note at the top of this file). The app must
+    still refuse to launch, with a non-zero exit, rather than dying
+    with an ImportError raised while trying to display the reason it
+    was refusing to launch.
+
+    Blocks the import itself rather than deleting sys.modules entries,
+    so it holds whether or not tkinter happens to be installed on the
+    machine running this."""
+    import builtins
+
+    from memory_asst import cli
+
+    real_import = builtins.__import__
+
+    def _no_tkinter(name, *args, **kwargs):
+        if name == "tkinter" or name.startswith("tkinter."):
+            raise ImportError("No module named 'tkinter'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", _no_tkinter)
+    monkeypatch.setattr(cli.sys, "platform", "linux")
 
     with pytest.raises(SystemExit) as exc_info:
         cli._show_startup_error_and_exit("Title", "Message")
