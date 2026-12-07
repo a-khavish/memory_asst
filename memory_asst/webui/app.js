@@ -120,6 +120,25 @@ function isRemoteSession() { return !!(window.pywebview && window.pywebview.isRe
 // just hidden) on the desktop -- there's nothing to explain there,
 // since the person watching this screen and the screen actually being
 // recorded are the same screen.
+// Shown when the session itself cannot support input capture at all
+// -- currently only Wayland (see display_server.py). Rendered up front,
+// not after a failed recording, because on Wayland the recording was
+// never going to capture anything and a countdown spent finding that
+// out is a countdown wasted. Uses the warning style, not the error
+// style: nothing has gone wrong yet, and the rest of the app (editing,
+// queues, docs, settings) genuinely does work here.
+function setupEnvironmentWarning(message) {
+  const box = $("record-environment-warning");
+  if (!box) return;
+  if (!message) {
+    box.textContent = "";
+    box.hidden = true;
+    return;
+  }
+  box.textContent = message;
+  box.hidden = false;
+}
+
 function setupRecordRemoteNotice() {
   if (!isRemoteSession()) return;
   $("record-remote-notice").textContent =
@@ -7372,6 +7391,11 @@ function applyHotkeyLabels(hotkeys) {
 // each one's own comment on why).
 function renderAllSectionStates(state) {
   applyHotkeyLabels(state.hotkeys);
+  // Re-applied on every full state render, not only at first load:
+  // this also runs after a reconnect, and a remote browser session
+  // reporting on a different machine's display server must not keep
+  // showing (or keep hiding) the warning from a previous one.
+  setupEnvironmentWarning(state.environmentWarning);
   const hidden = applyHiddenSections(state.hiddenSections);
   // A hidden section's state comes back as {} (see webui_app.py's
   // get_initial_state), not a real state shape -- skip that section's

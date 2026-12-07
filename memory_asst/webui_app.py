@@ -86,6 +86,7 @@ from . import ui_settings as _ui_settings
 from . import notifications as _notifications
 from . import session_lock as _session_lock
 from . import autostart as _autostart
+from . import display_server as _display_server
 from . import uninstall as _uninstall
 from . import tray as _tray
 from .gui_helpers import sanitize_folder_name as _sanitize_folder_name
@@ -2864,6 +2865,13 @@ class Api:
         state = {
             "authenticated": True,
             "initialSection": self._initial_section,
+            # None on a session where capture works, which is the
+            # normal case; a string to display prominently otherwise.
+            # Sent with the initial state rather than fetched
+            # separately so the warning is on screen before the person
+            # can start a recording that could not possibly work --
+            # see display_server.py.
+            "environmentWarning": _display_server.startup_warning(),
             "hotkeys": self._hotkeys_dict(),
             "recordState": self._record_state_dict(),
             "playState": self._play_state_dict(),
@@ -3664,9 +3672,16 @@ class Api:
                 if self._recorder.last_stop_had_stuck_listener else "")
 
             if not events:
-                self._record_error = (
-                    "No events were captured (did you interact with anything "
-                    "while recording?). Nothing was saved." + stuck_note)
+                # On Wayland this outcome was guaranteed before the
+                # countdown even started, so asking whether the person
+                # interacted with anything blames them for something
+                # that could not have worked. See display_server.py.
+                if _display_server.is_wayland():
+                    self._record_error = _display_server.wayland_message("record")
+                else:
+                    self._record_error = (
+                        "No events were captured (did you interact with anything "
+                        "while recording?). Nothing was saved." + stuck_note)
                 self._record_status = ""
                 self._abort_screen_recording()  # nothing to debug-record either
                 if self._record_log_id is not None:

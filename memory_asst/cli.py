@@ -61,8 +61,14 @@ def cmd_record(args):
         return
 
     if not events:
-        print("No events were captured (did you actually interact with anything "
-              "between Ctrl+Alt+Shift+R and Ctrl+Alt+Shift+T?). Nothing was saved.")
+        # See display_server.py: on Wayland this could not have
+        # captured anything, so the generic question is misleading.
+        from . import display_server as _display_server
+        if _display_server.is_wayland():
+            print("\n" + _display_server.wayland_message("record"))
+        else:
+            print("No events were captured (did you actually interact with anything "
+                  "between Ctrl+Alt+Shift+R and Ctrl+Alt+Shift+T?). Nothing was saved.")
         return
 
     task = Task(events, name=args.filename, record_delay=args.delay)
@@ -696,6 +702,18 @@ def main():
         # window normally -- the flag alone can never override what
         # the person actually asked for.
         headless = "--headless" in argv
+        # Said once, up front, rather than letting the first recording
+        # silently come back empty. Deliberately a warning rather than
+        # a refusal to launch -- editing tasks, reading the docs and
+        # changing settings all work fine in this session. See
+        # display_server.py's own startup_warning.
+        from . import display_server as _display_server
+        _wayland_note = _display_server.startup_warning()
+        if _wayland_note:
+            print("\n  WARNING: recording and playback will not work here.\n",
+                  file=sys.stderr)
+            print(f"  {_wayland_note}\n", file=sys.stderr)
+
         webui_app.launch(start_mode=start_mode, headless=headless)
         return
     print("memory_asst is a GUI app now. Run: memory_asst --launch (or -l), "

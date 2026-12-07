@@ -1497,7 +1497,7 @@ select option {
    re-classed. .toast-info is the new addition for informational
    messages -- same shape, amber/yellow outline instead of red or
    green. */
-.field-error, .toast-success, .toast-info {
+.field-error, .toast-success, .toast-info, .toast-warn {
   font-size: 12.5px;
   line-height: 1.5;
   margin: 14px 0;
@@ -1506,7 +1506,8 @@ select option {
   border: 1px solid;
   animation: toast-in 0.2s ease;
 }
-.field-error:empty, .toast-success:empty, .toast-info:empty { display: none; }
+.field-error:empty, .toast-success:empty, .toast-info:empty,
+.toast-warn:empty { display: none; }
 /* Only .field-error/.toast-success previously needed this -- both
    were always explicitly hidden/shown via a "hidden" class (see
    showToast()), never left in the DOM empty-but-visible. The
@@ -1525,7 +1526,8 @@ select option {
    exists for. */
 .field-block > .field-error:last-child,
 .field-block > .toast-success:last-child,
-.field-block > .toast-info:last-child { margin-bottom: 0; }
+.field-block > .toast-info:last-child,
+.field-block > .toast-warn:last-child { margin-bottom: 0; }
 
 .field-error {
   color: var(--danger-bright);
@@ -1541,6 +1543,21 @@ select option {
   color: var(--info-bright);
   background: rgba(255, 180, 84, 0.08);
   border-color: rgba(255, 180, 84, 0.4);
+}
+/* Deliberately louder than .toast-info and distinct from
+   .field-error: this is for a standing limitation of the environment
+   the app is running in (currently a Wayland session, where input
+   capture cannot work at all -- see display_server.py), not a
+   transient message and not something that just went wrong. It is the
+   only box that stays on screen indefinitely, so it carries a slightly
+   heavier border to read as a persistent condition rather than a
+   notification waiting to be dismissed. */
+.toast-warn {
+  color: var(--danger-bright);
+  background: rgba(255, 77, 106, 0.10);
+  border-color: rgba(255, 77, 106, 0.45);
+  border-left-width: 3px;
+  font-weight: 500;
 }
 .schedule-reboot-note { margin-top: 0; }
 .nav-link-inline {

@@ -39,6 +39,58 @@ word, no vowel in "asst"). **Memory Assist** is just how it's spelled out loud.
 
 ---
 
+<a id="wayland-note"></a>
+
+## ⚠️ Please read this if you're on Linux
+
+**If your desktop uses Wayland, this app cannot work. Not partially — at all.**
+
+Wayland deliberately prevents any application from seeing input sent to
+other windows. It's a core security property of the protocol, not a
+permission you can grant, a setting you can change, or something I can
+work around. Since recording your input across other applications is the
+entire point of this tool, that's fatal:
+
+- recording captures nothing
+- global hotkeys never fire
+- playback can't type into other applications
+
+The app's own window opens and works perfectly, which is exactly what
+makes this confusing — everything looks fine until you press record and
+get an empty task back. The app now detects this at startup and says so
+up front instead of letting you find out the hard way.
+
+Check which session you're in:
+
+```bash
+echo $XDG_SESSION_TYPE
+```
+
+If that says `wayland`, you need an X11 session. **This affects Ubuntu
+25.10 and 26.04 LTS in particular**, which ship GNOME with no X11
+session at all. The X server itself is still packaged, so installing a
+desktop that still offers an X11 session — XFCE, MATE, Cinnamon, or KDE
+Plasma's X11 session — and selecting it at the login screen is the usual
+route:
+
+```bash
+sudo apt install xubuntu-desktop   # then pick the Xfce session at login
+```
+
+I'm not going to pretend this is a small caveat. Wayland is the default
+on most current distributions, and on those machines this tool is
+unusable until you switch sessions. A Wayland-native capture path would
+mean reading `/dev/input/event*` through evdev, bypassing the display
+server entirely — technically possible, requires `input` group
+membership, and pynput's non-X11 backend handles keyboard only, so mouse
+clicks still wouldn't record. It's a real feature, not a patch, and it
+isn't built. If you want it, say so in an issue and I'll know it's worth
+doing.
+
+X11 sessions are unaffected and everything works normally there.
+
+---
+
 <a id="windows-note"></a>
 
 ## ⚠️ Please read this if you're on Windows
@@ -74,6 +126,7 @@ Linux so I'm less worried about it.
 
 ## Contents
 
+- [Read this first if you're on Linux (Wayland)](#wayland-note)
 - [Read this first if you're on Windows](#windows-note)
 - [What it looks like](#what-it-looks-like)
 - [Installing](#installing)
@@ -603,11 +656,12 @@ different causes:
    To tell the two apart: `/usr/bin/python3 -c "import gi"` outside the
    venv. If that works and it fails inside, it's cause 2.
 
-**Global hotkeys don't work on Linux.** If you're on Wayland, that's why.
-Wayland deliberately blocks applications from capturing global input, which this
-app fundamentally needs. Log into an X11/Xorg session instead. This isn't
-something I can fix from inside the app — the whole point of the Wayland design
-is to prevent it.
+**Nothing records, hotkeys don't fire, or playback types nothing — on Linux.**
+Check `echo $XDG_SESSION_TYPE`. If it says `wayland`, that's the whole
+answer and it affects everything, not just hotkeys — see
+[the Wayland note](#wayland-note) at the top. Note that Ubuntu 25.10 and
+26.04 removed the X11 session, so "just log into Xorg" isn't available
+there without installing another desktop.
 
 **Hotkeys don't work on macOS.** Grant Accessibility permission under System
 Settings → Privacy & Security → Accessibility.

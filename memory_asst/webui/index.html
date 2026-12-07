@@ -222,6 +222,11 @@
                height, causing a second, outer scrollbar on top of this
                one (see .section-box's own docstring above for why that's
                exactly the failure mode this app avoids everywhere else). -->
+          <!-- Shown only when the session cannot support input capture
+               at all (currently Wayland) -- see display_server.py.
+               Hidden by default so it takes up no room in the normal
+               case. -->
+          <div class="toast-warn" id="record-environment-warning" hidden></div>
           <div class="toast-info" id="record-remote-notice"></div>
 
           <div class="field-block">

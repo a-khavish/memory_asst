@@ -37,6 +37,16 @@ const DOC_SECTIONS = [
       <li><strong>Playback</strong> &mdash; runs a task's own steps back in order, timed to match
         (roughly) how it was originally recorded.</li>
     </ul>
+    <div class="doc-callout doc-warn">
+      <strong>On Linux, check your session first.</strong> If your desktop runs on
+      <strong>Wayland</strong>, memory_asst cannot record or replay anything at all &mdash;
+      Wayland deliberately stops any application from seeing input sent to other windows,
+      which is exactly what this tool does. The app window still opens normally, so this is
+      easy to mistake for a bug. Run <code>echo $XDG_SESSION_TYPE</code> in a terminal: if it
+      says <code>wayland</code>, log in to an X11 session instead. Ubuntu 25.10 and 26.04 ship
+      no X11 session, so there you need a desktop that still offers one (XFCE, MATE, Cinnamon,
+      or KDE Plasma's X11 session). X11 sessions are unaffected.
+    </div>
     <div class="doc-callout doc-tip">
       <strong>Where to go next:</strong> if this is your first time using the app, read
       <a href="#recording">Recording a Task</a> and <a href="#playing">Playing a Task</a> first
