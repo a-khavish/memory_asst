@@ -746,8 +746,23 @@ capture against a virtual X display, real file I/O, and really executes the
 generated uninstall helper against throwaway directories, because testing
 deletion logic with mocks tells you approximately nothing.
 
-The honest gap, again: Windows-only code paths are unit-tested with the OS calls
-mocked, because I have no Windows machine to run them on.
+### What's been confirmed on real hardware
+
+Separately from the test suite, the whole flow has been run end to end on an
+actual desktop — Ubuntu 26.04, Xfce on X11, Python 3.14 — installing from a
+clean clone, recording real input, replaying it, and capturing a Screen IR step
+with OCR. So "it works" here means someone watched it work on a real machine,
+not just that tests pass against a virtual display.
+
+That's Linux and X11 only. Everything below is still genuinely unverified:
+
+- **Windows** — every Windows-only code path is unit-tested with the OS calls
+  mocked, because I have no Windows machine to run them on. See
+  [the note at the top](#windows-note).
+- **macOS** — same situation, though it shares more with Linux so I'm less
+  worried about it.
+- **Wayland** — confirmed *not* working, which is a limitation rather than a
+  gap; see [the Wayland note](#wayland-note).
 
 ---
 
