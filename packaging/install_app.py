@@ -375,6 +375,84 @@ def _gtk_webkit_present() -> Tuple[bool, str]:
     return False, detail[-1] if detail else f"exit code {out.returncode}"
 
 
+def _base_interpreter() -> Optional[str]:
+    """The interpreter this virtual environment was created from, or
+    None when not running in one.
+
+    Needed because of how PyGObject is distributed on Linux: `gi` is a
+    C extension installed by the DISTRO (python3-gi) into the system
+    Python's own dist-packages, built against one exact Python minor
+    version. pip cannot install it, and a virtual environment created
+    without --system-site-packages cannot see it -- so `import gi`
+    fails inside the venv even though the apt packages are correctly
+    installed and the system Python imports it fine.
+
+    That combination produces a genuinely confusing failure: the
+    installer says WebKit2GTK is missing, apt says every package is
+    already the newest version, and the app still cannot open a
+    window. Probing the base interpreter is what tells those two cases
+    apart -- see check_system_deps.
+    """
+    if sys.prefix == getattr(sys, "base_prefix", sys.prefix):
+        return None
+    base = Path(sys.base_prefix)
+    subdir = "Scripts" if sys.platform == "win32" else "bin"
+    # The EXACT minor version first, e.g. python3.12, before the
+    # generic python3. This is not a cosmetic preference: gi is a
+    # compiled extension built for one specific Python minor version
+    # (the .so is named like _gi.cpython-312-x86_64-linux-gnu.so), and
+    # on a machine with several Pythons installed, a bare `python3`
+    # may well point at a different one that genuinely cannot import
+    # it. Probing that interpreter would answer the wrong question and
+    # report the wrong diagnosis.
+    version = f"{sys.version_info.major}.{sys.version_info.minor}"
+    if sys.platform == "win32":
+        names = ("python.exe",)
+    else:
+        names = (f"python{version}", "python3", "python")
+    for name in names:
+        for candidate in (base / subdir / name, base / name):
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def _interpreter_has_gi(interpreter: str) -> bool:
+    """Whether that specific interpreter can import gi. Kept separate
+    from _gtk_webkit_present's fuller probe: all this needs to answer
+    is "do the distro packages exist at all", not "is every typelib
+    this app wants present"."""
+    try:
+        out = subprocess.run([interpreter, "-c", "import gi"],
+                             capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return out.returncode == 0
+
+
+def _explain_venv_isolation(base_interpreter: str) -> None:
+    """The specific, actionable message for the case above -- printed
+    instead of the apt command, because telling someone to install
+    packages they already have is how this wastes an afternoon."""
+    warn("The GTK packages ARE installed on this system -- this virtual "
+         "environment just can't see them.")
+    info(f"{base_interpreter} imports gi fine; this venv does not.")
+    info("")
+    info("python3-gi is a system package, not a pip one, so it lives in the")
+    info("system Python's own directory. A virtual environment hides that by")
+    info("default. Recreate this one with --system-site-packages:")
+    print()
+    print(f"      {_c('1;37', 'deactivate')}")
+    print(f"      {_c('1;37', 'rm -rf .venv')}")
+    print(f"      {_c('1;37', 'python3 -m venv --system-site-packages .venv')}")
+    print(f"      {_c('1;37', 'source .venv/bin/activate')}"
+          f"   {_c('2', '# activate.fish for fish')}")
+    print(f"      {_c('1;37', 'pip install -r requirements.txt && python setup.py')}")
+    print()
+    info("Everything else installs into the venv exactly as before; this only")
+    info("lets it also see the system's GTK bindings.")
+
+
 def check_system_deps(opts: Options) -> bool:
     """Returns True to continue. A missing system dependency is a
     WARNING, not a hard stop: the Python install itself still succeeds
@@ -394,6 +472,14 @@ def check_system_deps(opts: Options) -> bool:
     present, detail = _gtk_webkit_present()
     if present:
         ok("GTK 3 and WebKit2 bindings found -- the app window will render.")
+        return True
+
+    # Before blaming the packages, rule out the much more confusing
+    # case: they are installed, and this venv simply cannot see them.
+    # See _base_interpreter's own docstring for why that happens.
+    base = _base_interpreter()
+    if base and _interpreter_has_gi(base):
+        _explain_venv_isolation(base)
         return True
 
     family = _detect_distro_family()
@@ -446,9 +532,24 @@ def check_system_deps(opts: Options) -> bool:
     present, detail = _gtk_webkit_present()
     if present:
         ok("Installed -- GTK 3 and WebKit2 bindings now present.")
-    else:
-        warn(f"Still not detected ({detail}). The package names may differ on "
-             "your release; check your distro's own docs.")
+        return True
+
+    # "apt says everything is already installed, but the probe still
+    # fails" is the signature of the venv-isolation case, so check for
+    # it again here rather than falling through to the old advice about
+    # package names, which was actively misleading: the names were
+    # right and the packages were already there.
+    base = _base_interpreter()
+    if base and _interpreter_has_gi(base):
+        _explain_venv_isolation(base)
+        return True
+
+    warn(f"Still not detected ({detail}).")
+    if base:
+        info("The packages installed, but neither this environment nor the")
+        info(f"interpreter it was built from ({base}) can import gi.")
+    info("The package names may differ on your release; check your distro's "
+         "own docs.")
     return True
 
 

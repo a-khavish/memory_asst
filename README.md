@@ -166,9 +166,24 @@ sudo pacman -S webkit2gtk-4.1          # Arch
 ```bash
 git clone https://github.com/a-khavish/memory_asst.git
 cd memory_asst
+python3 -m venv --system-site-packages .venv
+source .venv/bin/activate        # .venv/bin/activate.fish on fish
 pip install -r requirements.txt
 python setup.py
 ```
+
+**On Linux, `--system-site-packages` is not optional.** Most current
+distros refuse a plain `pip install` into the system Python (PEP 668), so
+you need a virtual environment — but the GTK bindings the window needs
+(`python3-gi`) are a *system* package that pip cannot install and that a
+normal venv deliberately hides. Without that flag you get an install that
+looks completely successful and then dies on launch with "You must have
+either QT or GTK with Python extensions installed", while apt insists
+every package is already the newest version. The flag lets the venv see
+the system's GTK bindings; everything else still installs into the venv.
+
+On Windows and macOS the flag is harmless but unnecessary — pip installs
+everything pywebview needs there.
 
 `setup.py` is the installer, and it does the parts that are annoying to figure
 out yourself. It checks your Python version and tells you which interpreter it's
@@ -566,8 +581,27 @@ difference between recording and playback. Convert the fragile steps to Screen
 IR or OCR Text in Edit Task — those find their target rather than trusting
 coordinates.
 
-**The window doesn't open on Linux.** WebKit2GTK isn't installed. See
-[Installing](#installing).
+**The window doesn't open on Linux**, with `webview.errors.WebViewException:
+You must have either QT or GTK with Python extensions installed`. Two
+different causes:
+
+1. The GTK packages genuinely aren't installed — see
+   [Installing](#installing) for the command for your distro.
+2. They *are* installed, but you're in a virtual environment that can't
+   see them. This is the common one, and it's confusing because apt will
+   tell you every package is already the newest version. `python3-gi` is a
+   system package living in the system Python's own directory, and a venv
+   hides that by default. Recreate the venv with the flag:
+
+   ```bash
+   deactivate && rm -rf .venv
+   python3 -m venv --system-site-packages .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt && python setup.py
+   ```
+
+   To tell the two apart: `/usr/bin/python3 -c "import gi"` outside the
+   venv. If that works and it fails inside, it's cause 2.
 
 **Global hotkeys don't work on Linux.** If you're on Wayland, that's why.
 Wayland deliberately blocks applications from capturing global input, which this
