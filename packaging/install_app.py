@@ -746,6 +746,18 @@ def _print_done(opts: Options, launch_command: str) -> None:
     print()
     print(_c("1;32", "  Done -- memory_asst is installed."))
     print()
+    if not opts.editable:
+        # The trap this exists for, hit while developing against this
+        # very repo: a plain install COPIES the package into
+        # site-packages, so pulling changes or applying a patch to the
+        # checkout afterwards has no effect on what actually runs, with
+        # nothing anywhere to suggest why. Said at the end, where it is
+        # read, rather than buried in the README.
+        print("  Note: this copied the code into your environment. If you")
+        print("  change or update this folder later, run this installer again")
+        print("  to pick the changes up -- or reinstall once with")
+        print(f"  {_c('1;37', 'pip install -e .')} so the folder itself is what runs.")
+        print()
     print("  Launch it:")
     if opts.shortcut:
         print("    from your applications menu (search for 'memory_asst'),")

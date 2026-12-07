@@ -258,6 +258,25 @@ python setup.py --no-shortcut                         # skip the menu entry
 On Windows the `windows` extra gets added automatically, since everything in it
 is Windows-only anyway.
 
+**If you're going to change the code, install with `-e`.** A normal install
+copies the package into your environment, so editing this folder afterwards —
+or pulling new commits, or applying a patch — has no effect on what actually
+runs, and nothing tells you that's what happened. Either re-run
+`python setup.py` after every change, or install once with:
+
+```bash
+pip install -e .
+```
+
+and the folder itself becomes what runs. To check which you have:
+
+```bash
+python -c "import memory_asst, pathlib; print(pathlib.Path(memory_asst.__file__).parent)"
+```
+
+If that prints a path inside `site-packages`, it's a copy and your edits aren't
+live.
+
 Plain `pip install .` works too and installs exactly the same package — you just
 don't get the shortcut or the dependency check.
 
