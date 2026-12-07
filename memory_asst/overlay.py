@@ -130,6 +130,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -819,6 +820,113 @@ def _first_success(attempts) -> bool:
     return False
 
 
+def _capture_linux_with_pillow(tmp_path) -> bool:
+    """Grab the X11 root window through Pillow directly, with no
+    external screenshot tool involved at all.
+
+    Tried FIRST on Linux, ahead of every command-line tool below, and
+    that ordering is the fix for a real reported failure rather than a
+    micro-optimisation. The shell-out list assumed one of
+    gnome-screenshot / spectacle / scrot / import would be present,
+    which holds on a stock GNOME or KDE install and does NOT hold on
+    Xfce: Xubuntu ships none of them (its own tool is
+    xfce4-screenshooter, added below). Every candidate failed, this
+    returned None, and Screen IR silently did nothing -- the hotkey
+    fired, the recording paused, and no selection window ever
+    appeared, with no error anywhere.
+
+    Pillow is already a hard dependency of this project, and its X11
+    grab has been available since Pillow 9.2. It needs XCB support
+    compiled in, which the official manylinux wheels have, so this
+    path works on an ordinary pip install with nothing else installed.
+    features.check is consulted first because a Pillow built without
+    XCB raises on grab() rather than returning anything useful.
+
+    Deliberately not used on Windows or macOS: both already have
+    working, better-tested paths above and in this function's own
+    caller (ImageGrab with all_screens=True, and screencapture).
+
+    Returns True only if a real file was written, so a partial or
+    silently-empty grab falls through to the tools below rather than
+    being mistaken for success.
+    """
+    try:
+        from PIL import ImageGrab, features
+    except Exception:
+        return False
+    try:
+        if not features.check("xcb"):
+            return False
+        img = ImageGrab.grab()
+        if img.size[0] < 1 or img.size[1] < 1:
+            return False
+        img.save(str(tmp_path))
+    except Exception:
+        return False
+    try:
+        return Path(tmp_path).is_file() and Path(tmp_path).stat().st_size > 0
+    except OSError:
+        return False
+
+
+# Every command-line screenshot tool this knows how to drive, in the
+# order they are tried, as (executable, argv-builder). Kept as data
+# rather than inline lambdas so linux_capture_diagnosis below can
+# report on exactly the same list the capture itself uses, and the two
+# cannot drift into disagreeing about what was attempted.
+_LINUX_SCREENSHOT_TOOLS = [
+    ("gnome-screenshot", lambda p: ["gnome-screenshot", "-f", p]),
+    # Xfce's own tool. Its absence from this list is what made Screen
+    # IR silently do nothing on Xubuntu.
+    ("xfce4-screenshooter", lambda p: ["xfce4-screenshooter", "-f", "-s", p]),
+    ("spectacle", lambda p: ["spectacle", "-b", "-n", "-o", p]),
+    ("scrot", lambda p: ["scrot", "-o", p]),
+    ("maim", lambda p: ["maim", p]),
+    # ImageMagick. `import` is a deliberately generic name, so this is
+    # last: on a machine without ImageMagick something else entirely
+    # could own it.
+    ("import", lambda p: ["import", "-window", "root", p]),
+]
+
+
+# Why the last screen capture failed, or None if the last attempt
+# succeeded (or none has been made). Exists so a failure can be shown
+# to the person rather than disappearing: open_screen_ir_window returns
+# None both when the capture failed and when the person simply pressed
+# Esc, and those two must not produce the same silence. Set at the one
+# failure site, cleared at the start of each attempt.
+_last_capture_error: Optional[str] = None
+
+
+def last_capture_error() -> Optional[str]:
+    """The reason the most recent capture attempt failed, or None."""
+    return _last_capture_error
+
+
+def linux_capture_diagnosis() -> str:
+    """A human-readable explanation of why a Linux screen capture could
+    not be taken, for showing to the person instead of failing
+    silently. Safe to call at any time."""
+    try:
+        from PIL import features
+        xcb = features.check("xcb")
+    except Exception:
+        xcb = False
+    found = [name for name, _ in _LINUX_SCREENSHOT_TOOLS if shutil.which(name)]
+    if xcb:
+        return ("Pillow reports XCB support, so the screen grab should have "
+                "worked -- this may be a display or permissions problem rather "
+                "than a missing tool.")
+    if found:
+        return ("Pillow was built without XCB support, and the screenshot "
+                f"tool(s) found ({', '.join(found)}) did not produce an image.")
+    return ("Couldn't capture the screen. Pillow was built without XCB "
+            "support and no screenshot tool was found. Install any one of "
+            "these and try again: " +
+            ", ".join(name for name, _ in _LINUX_SCREENSHOT_TOOLS[:5]) +
+            " (on Xfce: sudo apt install xfce4-screenshooter).")
+
+
 def _capture_full_virtual_desktop_posix(tmp_path) -> Optional["tuple[int, int]"]:
     """The actual Linux/macOS implementation -- see
     _capture_full_virtual_desktop's own docstring. Split into its own
@@ -830,12 +938,14 @@ def _capture_full_virtual_desktop_posix(tmp_path) -> Optional["tuple[int, int]"]
         ok = _run_cmd(["screencapture", "-x", tmp_path])
         return (0, 0) if ok else None
     if sys.platform.startswith("linux"):
-        ok = _first_success([
-            lambda: _run_cmd(["gnome-screenshot", "-f", tmp_path]),
-            lambda: _run_cmd(["spectacle", "-b", "-n", "-o", tmp_path]),
-            lambda: _run_cmd(["scrot", tmp_path]),
-            lambda: _run_cmd(["import", "-window", "root", tmp_path]),
-        ])
+        # Pillow first -- see _capture_linux_with_pillow for why the
+        # tool-based list alone was not enough.
+        candidates = [lambda: _capture_linux_with_pillow(tmp_path)]
+        candidates += [
+            (lambda argv: (lambda: _run_cmd(argv(tmp_path))))(builder)
+            for _name, builder in _LINUX_SCREENSHOT_TOOLS
+        ]
+        ok = _first_success(candidates)
         return (0, 0) if ok else None
     return None
 
@@ -2764,10 +2874,24 @@ def open_screen_ir_window(timeout_seconds: float = 900.0, on_started=None,
         except Exception:
             pass
 
+    global _last_capture_error
+    _last_capture_error = None
+
     offset = _capture_full_virtual_desktop(tmp_png)
     if offset is None:
         offset = _capture_full_virtual_desktop_posix(tmp_png)
     if offset is None or not tmp_png.is_file():
+        # Record WHY before returning. Without this the caller cannot
+        # tell a failed capture from a deliberate cancel, so the whole
+        # feature appeared to do nothing at all -- which is exactly how
+        # this was reported: the hotkey fired, recording paused, and no
+        # window ever appeared.
+        if sys.platform.startswith("linux"):
+            _last_capture_error = linux_capture_diagnosis()
+        else:
+            _last_capture_error = (
+                "Couldn't capture the screen, so there was nothing to select "
+                "from. Screen IR and OCR steps both need a screenshot to work.")
         _cleanup_tmp()
         return None
     offset_x, offset_y = offset

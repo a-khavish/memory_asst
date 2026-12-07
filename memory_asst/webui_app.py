@@ -6648,6 +6648,33 @@ class Api:
         except Exception:
             result = None
         finally:
+            # A None result means either "the person cancelled" or "the
+            # screen could not be captured at all". Only the second is
+            # an error worth showing, and before this it was shown as
+            # nothing whatsoever -- see overlay.last_capture_error.
+            capture_error = None
+            try:
+                capture_error = _overlay.last_capture_error()
+            except Exception:
+                capture_error = None
+            if result is None and capture_error:
+                # Both surfaces: the Record section's own error box
+                # (which is where the person is already looking, since
+                # the recording just paused) and a floating toast with
+                # the longer error timeout, because they may well have
+                # switched to the app they were trying to capture.
+                self._record_error = capture_error
+                try:
+                    self._show_floating_toast(capture_error, kind="error")
+                except Exception:
+                    pass
+                try:
+                    self._log.log_instant("", "Screen IR",
+                                          f"Capture failed: {capture_error}",
+                                          "record")
+                    self._push_log_state()
+                except Exception:
+                    pass
             self._screen_ir_active = False
             self._screen_ir_api = None
             # Deliberately NEVER calls Recorder.resume() here, under
