@@ -494,6 +494,53 @@ def test_windows_iss_does_not_delete_user_data_on_os_uninstall():
         ".memory_asst_install", "")
 
 
+def test_bundle_without_pygobject_is_rejected(tmp_path):
+    """The check that stops a Linux bundle shipping when it cannot open
+    a window. A bundle with no compiled gi extension installs cleanly
+    and then dies on launch, which is exactly what was published once
+    before this existed."""
+    bundle = tmp_path / "memory_asst"
+    (bundle / "_internal").mkdir(parents=True)
+    (bundle / "memory_asst").write_text("fake exe")
+    assert build_installer._bundle_has_pygobject(bundle) is False
+
+
+def test_bundle_with_pygobject_is_accepted(tmp_path):
+    bundle = tmp_path / "memory_asst"
+    gi_dir = bundle / "_internal" / "gi"
+    gi_dir.mkdir(parents=True)
+    (gi_dir / "_gi.cpython-312-x86_64-linux-gnu.so").write_text("")
+    assert build_installer._bundle_has_pygobject(bundle) is True
+
+
+def test_a_bare_gi_directory_is_not_enough(tmp_path):
+    """gi without its compiled half is useless here, and a looser check
+    (a `gi` folder, or an importable name) would pass while the bundle
+    still failed at runtime."""
+    bundle = tmp_path / "memory_asst"
+    (bundle / "_internal" / "gi").mkdir(parents=True)
+    (bundle / "_internal" / "gi" / "__init__.py").write_text("")
+    assert build_installer._bundle_has_pygobject(bundle) is False
+
+
+def test_release_workflow_builds_linux_with_a_gtk_capable_interpreter():
+    """setup-python's interpreter cannot import the distro's gi, so a
+    Linux build using it produces a bundle that cannot render. If this
+    ever reverts to a bare `python`, the artifact silently breaks
+    again."""
+    workflow = (PROJECT_ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8")
+    assert "--system-site-packages .venv-build" in workflow
+    assert "xvfb-run -a ./.venv-build/bin/python packaging/build_installer.py" in workflow
+
+
+def test_release_workflow_refuses_a_tag_version_mismatch():
+    workflow = (PROJECT_ROOT / ".github" / "workflows" / "release.yml").read_text(
+        encoding="utf-8")
+    assert "Check the tag matches the declared version" in workflow
+    assert "does not match pyproject.toml version" in workflow
+
+
 def test_platform_and_arch_tags_are_filename_safe():
     for tag in (build_installer.platform_tag(), build_installer.arch_tag()):
         assert tag

@@ -166,7 +166,48 @@ def smoke_test(bundle: Path) -> bool:
             print(f"      {line}", file=sys.stderr)
         return False
     print("    OK -- the bundled app runs and its CLI responds.")
+
+    # --help proves the bundle starts and imports the package. It does
+    # NOT prove the app can open a window, because nothing in that path
+    # touches the GUI backend -- which is how a Linux bundle with no
+    # PyGObject in it passed this check and shipped, only to die on
+    # launch with "You must have either QT or GTK with Python
+    # extensions installed".
+    #
+    # On Linux that backend is PyGObject, which is a compiled system
+    # package pip cannot provide. PyInstaller can only bundle it if the
+    # interpreter running the build can import it, and an isolated
+    # virtual environment (or a CI setup-python install) cannot see the
+    # distro's copy. So the presence of gi in the output is the one
+    # cheap, reliable signal that this bundle will actually render.
+    if sys.platform.startswith("linux") and not _bundle_has_pygobject(bundle):
+        print("\n    FAILED: no PyGObject (gi) in the bundle.\n"
+              "    This bundle would install cleanly and then fail to open a\n"
+              "    window. PyInstaller could not bundle gi because the Python\n"
+              "    running this build cannot import it.\n\n"
+              "    Build with an interpreter that can, e.g.:\n"
+              "        sudo apt install python3-gi python3-gi-cairo "
+              "gir1.2-gtk-3.0 gir1.2-webkit2-4.1\n"
+              "        python3 -m venv --system-site-packages .venv-build\n"
+              "        ./.venv-build/bin/pip install -r requirements.txt pyinstaller\n"
+              "        xvfb-run -a ./.venv-build/bin/python "
+              "packaging/build_installer.py\n", file=sys.stderr)
+        return False
     return True
+
+
+def _bundle_has_pygobject(bundle: Path) -> bool:
+    """Whether PyGObject's compiled extension made it into the bundle.
+
+    Checked by looking for the real _gi*.so rather than for a `gi`
+    directory or an importable name: gi is only useful here with its
+    compiled half, and a pure-Python stub or a stray directory would
+    satisfy a looser check while still failing at runtime.
+    """
+    try:
+        return any(bundle.rglob("_gi*.so"))
+    except OSError:
+        return False
 
 
 # -- step 2: plain archive ---------------------------------------------------

@@ -72,11 +72,33 @@ jobs:
           fi
 
       - name: Install the project and PyInstaller
+        if: runner.os != 'Linux'
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install ".[scheduling,screen_recording]"
           pip install pyinstaller
+
+      # Linux builds do NOT use the setup-python interpreter above, and
+      # that is the whole point. PyGObject is a compiled system package
+      # that pip cannot install; PyInstaller can only bundle it if the
+      # building interpreter can import it; and setup-python's own
+      # Python cannot see the distro's copy. Building with it produced
+      # a bundle that installed cleanly and then could not open a
+      # window at all -- the failure this job now exists to prevent.
+      # A venv off the SYSTEM python with --system-site-packages can
+      # see gi while still keeping pip installs out of the system
+      # environment.
+      - name: Install the project and PyInstaller (Linux, GTK-capable)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y python3-gi python3-gi-cairo
+          /usr/bin/python3 -m venv --system-site-packages .venv-build
+          ./.venv-build/bin/python -m pip install --upgrade pip
+          ./.venv-build/bin/pip install -r requirements.txt
+          ./.venv-build/bin/pip install ".[scheduling,screen_recording]"
+          ./.venv-build/bin/pip install pyinstaller
+          ./.venv-build/bin/python -c "import gi; gi.require_version('Gtk','3.0'); print('build interpreter can import gi')"
 
       # The build script runs the bundled exe's own --help and refuses
       # to package anything if it fails, which is what makes this job a
@@ -86,9 +108,13 @@ jobs:
         if: runner.os != 'Linux'
         run: python packaging/build_installer.py --clean
 
+      # xvfb because pynput and pystray both need a display to import,
+      # and the GTK-capable venv because of the comment above. The
+      # build script fails if PyGObject did not make it into the
+      # bundle, so a silently-broken artifact cannot be published.
       - name: Build the installer (Linux)
         if: runner.os == 'Linux'
-        run: xvfb-run -a python packaging/build_installer.py --clean
+        run: xvfb-run -a ./.venv-build/bin/python packaging/build_installer.py --clean
 
       - name: Upload the artifacts
         uses: actions/upload-artifact@v4
