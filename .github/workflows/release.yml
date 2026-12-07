@@ -51,6 +51,26 @@ jobs:
           sudo apt-get install -y libgirepository1.0-dev gir1.2-gtk-3.0 \
             gir1.2-webkit2-4.0
 
+      # The release is named after the git tag, but every artifact
+      # inside it is named from pyproject.toml's version. Nothing
+      # previously tied those together, so tagging v0.1.1 while
+      # pyproject still said 0.1.0 would publish a "v0.1.1" release
+      # full of files called memory_asst-0.1.0-*. Failing here costs
+      # one re-tag; shipping that mismatch costs every person who
+      # downloads it working out which version they actually have.
+      - name: Check the tag matches the declared version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          set -euo pipefail
+          declared=$(python -c "import sys; sys.path.insert(0, 'packaging'); import build_installer; print(build_installer.read_version())")
+          tag="${GITHUB_REF_NAME#v}"
+          echo "tag=$tag  pyproject=$declared"
+          if [ "$tag" != "$declared" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml version $declared. Bump the version, commit, then re-tag." >&2
+            exit 1
+          fi
+
       - name: Install the project and PyInstaller
         run: |
           python -m pip install --upgrade pip

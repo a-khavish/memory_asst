@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "memory_asst"
-version = "0.1.0"
+version = "0.1.1"
 description = "Record PC tasks (clicks, typed text, scrolls) with semantic context, auto-generate a human-readable log, and replay them on a schedule."
 readme = "README.md"
 requires-python = ">=3.9"
