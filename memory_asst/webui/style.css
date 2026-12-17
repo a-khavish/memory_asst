@@ -3764,6 +3764,16 @@ html[data-theme="light"] {
   --shadow-sm: 0 1px 2px rgba(30,40,80,0.08);
   --shadow-md: 0 6px 20px rgba(30,40,80,0.10);
   --shadow-lg: 0 18px 48px rgba(30,40,80,0.16);
+  /* Status colors. The dark theme's pastel "-bright" values (mint, salmon,
+     light amber) are ~1.3:1 on white, which is why toasts/notes looked
+     washed out. These are deep variants that stay >= 4.9:1 on white and on
+     the pale panels. Light theme only; dark values are untouched. */
+  --success: #15803d;
+  --success-bright: #166534;
+  --danger: #be123c;
+  --danger-bright: #9f1239;
+  --info: #b45309;
+  --info-bright: #854d0e;
   /* Auth screen's own accent family, darkened for contrast on white. */
   --auth-accent: #6d5cf6;
   --auth-accent-bright: #5a49e0;
@@ -3804,7 +3814,7 @@ html[data-theme="light"] body.section-account,
 html[data-theme="light"] body.section-customize-hotkeys,
 html[data-theme="light"] body.section-task-hotkeys,
 html[data-theme="light"] body.section-settings {
-  --section-accent-bright: color-mix(in srgb, var(--section-accent) 62%, #000);
+  --section-accent-bright: color-mix(in srgb, var(--section-accent) 50%, #000);
   --section-accent-dim: color-mix(in srgb, var(--section-accent) 15%, #fff);
 }
 
@@ -3813,11 +3823,12 @@ html[data-theme="light"] body.section-settings {
    light-gradient-with-dark-text treatment (which would be a pale button
    floating on a pale page). */
 html[data-theme="light"] .btn-primary {
-  background: var(--section-accent);
+  background: var(--section-accent-bright);
   color: #fff;
 }
-html[data-theme="light"] .btn-success { background: #16a34a; color: #fff; }
-html[data-theme="light"] .btn-danger  { background: #e11d48; color: #fff; }
+html[data-theme="light"] .btn-success { background: #15803d; color: #fff; }
+html[data-theme="light"] .btn-danger  { background: #be123c; color: #fff; }
+html[data-theme="light"] .queue-delete-btn.armed { background: #be123c; color: #fff; }
 
 /* The nav active pill: a touch more fill so it reads on white. */
 html[data-theme="light"] .nav-item.active {
@@ -3833,4 +3844,172 @@ html[data-theme="light"] .nav-item:hover {
 html[data-theme="light"] .sidebar-logo,
 html[data-theme="light"] .auth-logo {
   filter: drop-shadow(0 3px 8px rgba(124,124,246,0.28));
+}
+
+/* -- Light theme: readable message boxes + hard-coded colors ---------------
+   Toast/notice boxes keep their tinted backgrounds but get stronger tints and
+   borders on white so the boxes still read as boxes. Their TEXT color comes
+   from the deep status tokens defined at the top of this block. */
+html[data-theme="light"] .field-error,
+html[data-theme="light"] .toast-warn {
+  background: rgba(225, 29, 72, 0.07);
+  border-color: rgba(190, 18, 60, 0.45);
+}
+html[data-theme="light"] .toast-success {
+  background: rgba(22, 163, 74, 0.09);
+  border-color: rgba(21, 128, 61, 0.45);
+}
+html[data-theme="light"] .toast-info {
+  background: rgba(217, 119, 6, 0.09);
+  border-color: rgba(180, 83, 9, 0.5);
+}
+html[data-theme="light"] .floating-toast { box-shadow: 0 10px 26px -8px rgba(30, 40, 80, 0.30); }
+html[data-theme="light"] .floating-toast-success { border-color: rgba(21, 128, 61, 0.5); }
+html[data-theme="light"] .floating-toast-error   { border-color: rgba(190, 18, 60, 0.5); }
+html[data-theme="light"] .floating-toast-info    { border-color: rgba(180, 83, 9, 0.5); }
+
+/* Priority tags + interruptible badge used pastel literals (yellow #ffd43b
+   etc.) that vanish on white. */
+html[data-theme="light"] .priority-tag-extreme { color: #b91c1c; background: color-mix(in srgb, #b91c1c 10%, transparent); border-color: color-mix(in srgb, #b91c1c 40%, transparent); }
+html[data-theme="light"] .priority-tag-high    { color: #c2410c; background: color-mix(in srgb, #c2410c 10%, transparent); border-color: color-mix(in srgb, #c2410c 40%, transparent); }
+html[data-theme="light"] .priority-tag-medium  { color: #a16207; background: color-mix(in srgb, #a16207 10%, transparent); border-color: color-mix(in srgb, #a16207 40%, transparent); }
+html[data-theme="light"] .interruptible-badge  { color: #a16207; }
+
+/* Edit Task flowchart overview labels (branch = amber, loop = light blue). */
+html[data-theme="light"] .overview-branch-label { color: #92400e; }
+html[data-theme="light"] .overview-loop-label,
+html[data-theme="light"] .overview-loop-footer  { color: #0369a1; }
+
+/* Links colored with the raw section accent (pale mint/cyan/amber on white)
+   switch to the darkened accent text variant on light. */
+html[data-theme="light"] .doc-link,
+html[data-theme="light"] .debug-video-open-link,
+html[data-theme="light"] .actions-timestamp-link {
+  color: var(--section-accent-bright);
+}
+html[data-theme="light"] .doc-link:hover,
+html[data-theme="light"] .debug-video-open-link:hover {
+  color: var(--section-accent);
+  filter: brightness(0.8);
+}
+
+
+/* =========================================================================
+   FORM FIELD CONTRAST (both themes)
+   Empty inputs/dropdowns used --panel-raised + --border, which is almost
+   the same colour as the page behind them (about 1.03:1 on light), so a
+   blank field barely read as a field. These tokens give every text/number/
+   password input, time/date box, dropdown and list-row a clearly lighter
+   (light theme: pure white) or darker-well (dark theme) surface and a
+   border that is actually visible against the page (>= 3:1 on light).
+   Focus styling is unchanged -- those rules are more specific and still win.
+   ========================================================================= */
+:root {
+  --field-bg: #1b1f2e;
+  --field-border: #46527a;
+  --field-border-hover: #6272a3;
+  --item-border: #343e5c;
+  --placeholder: #8d98b3;
+}
+html[data-theme="light"] {
+  --field-bg: #ffffff;
+  --field-border: #8a94ad;
+  --field-border-hover: #5f6b8a;
+  --item-border: #b4bdd2;
+  --placeholder: #6b7590;
+  --field-inset: inset 0 1px 2px rgba(30, 40, 80, 0.08);
+}
+
+input[type="text"]:not(.readonly),
+input[type="number"]:not(.readonly),
+input[type="password"]:not(.readonly),
+.time-input,
+.edit-field-group input,
+.custom-select-search,
+.picker-search-wrap input.picker-search-input {
+  background: var(--field-bg);
+  border-color: var(--field-border);
+  box-shadow: var(--field-inset, none);
+}
+input[type="text"]:not(.readonly):hover:not(:focus):not(:disabled),
+input[type="number"]:not(.readonly):hover:not(:focus):not(:disabled),
+input[type="password"]:not(.readonly):hover:not(:focus):not(:disabled),
+.time-input:hover:not(:focus),
+.picker-search-wrap input.picker-search-input:hover:not(:focus) {
+  border-color: var(--field-border-hover);
+}
+select {
+  background-color: var(--field-bg);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a6b0c8' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  border-color: var(--field-border);
+  box-shadow: var(--field-inset, none);
+}
+select:hover:not(:disabled):not(:focus) { border-color: var(--field-border-hover); }
+input[type="text"]::placeholder,
+input[type="number"]::placeholder,
+input[type="password"]::placeholder,
+.custom-select-search::placeholder,
+.picker-search-wrap input.picker-search-input::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+/* Task/queue list rows: clearer outline so each row reads as its own item. */
+.task-picker-item { border-color: var(--item-border); }
+html[data-theme="light"] .task-picker-item { box-shadow: 0 1px 1px rgba(30, 40, 80, 0.05); }
+/* Checkbox / radio outlines are browser-drawn; make unchecked ones visible. */
+html[data-theme="light"] input[type="checkbox"],
+html[data-theme="light"] input[type="radio"] { color-scheme: light; }
+html[data-theme="light"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23454e66' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
+
+/* -- Field HOVER / FOCUS states (must come last) ----------------------------
+   The field-contrast rules above share specificity with the older :focus
+   rules and come later, so they were hiding the coloured focus ring on text,
+   number and time boxes. These re-assert hover + focus with higher
+   specificity: hover tints the border toward the section colour; focus gives
+   a solid section-coloured border and a soft glow ring. */
+input[type="text"]:not(.readonly):not(:focus):not(:disabled):hover,
+input[type="number"]:not(.readonly):not(:focus):not(:disabled):hover,
+input[type="password"]:not(.readonly):not(:focus):not(:disabled):hover,
+input.time-input:not(.readonly):not(:focus):hover,
+select:not(:focus):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--section-accent) 60%, var(--field-border-hover));
+}
+input[type="text"]:not(.readonly):focus,
+input[type="number"]:not(.readonly):focus,
+input[type="password"]:not(.readonly):focus,
+input.time-input:not(.readonly):focus,
+select:not(:disabled):focus {
+  background-color: var(--field-bg);
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 28%, transparent);
+  outline: none;
+}
+.picker-search-wrap input.picker-search-input:focus,
+.custom-select-search:focus,
+.edit-field-group input:focus {
+  background: var(--field-bg);
+  border-color: var(--section-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 28%, transparent);
+}
+
+/* Light theme: some section accents (lime, mint, amber) are too pale to show
+   as a border on white, so focus/hover use the darkened accent instead. */
+html[data-theme="light"] input[type="text"]:not(.readonly):not(:focus):not(:disabled):hover,
+html[data-theme="light"] input[type="number"]:not(.readonly):not(:focus):not(:disabled):hover,
+html[data-theme="light"] input[type="password"]:not(.readonly):not(:focus):not(:disabled):hover,
+html[data-theme="light"] input.time-input:not(.readonly):not(:focus):hover,
+html[data-theme="light"] select:not(:focus):not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--section-accent-bright) 55%, var(--field-border-hover));
+}
+html[data-theme="light"] input[type="text"]:not(.readonly):focus,
+html[data-theme="light"] input[type="number"]:not(.readonly):focus,
+html[data-theme="light"] input[type="password"]:not(.readonly):focus,
+html[data-theme="light"] input.time-input:not(.readonly):focus,
+html[data-theme="light"] select:focus,
+html[data-theme="light"] .picker-search-wrap input.picker-search-input:focus,
+html[data-theme="light"] .custom-select-search:focus,
+html[data-theme="light"] .edit-field-group input:focus {
+  border-color: var(--section-accent-bright);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--section-accent) 38%, transparent);
 }
