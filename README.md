@@ -217,7 +217,7 @@ sudo pacman -S webkit2gtk-4.1          # Arch
 ### Option 2 — clone and install (if you have Python)
 
 ```bash
-git clone https://github.com/a-khavish/memory_asst.git
+git clone https://github.com/khavishauckaloo/memory_asst.git
 cd memory_asst
 python3 -m venv --system-site-packages .venv
 source .venv/bin/activate        # .venv/bin/activate.fish on fish
